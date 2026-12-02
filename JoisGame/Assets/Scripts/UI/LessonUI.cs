@@ -246,7 +246,7 @@ namespace Jois.UI
                 int index = i;
                 string answerText = data.QuizAnswers[i];
 
-                GameObject btnObj = CreateStyledButton(quizOptionsParent, answerText, new Color(0.18f, 0.22f, 0.3f, 1f));
+                GameObject btnObj = CreateStyledButton(quizOptionsParent, answerText, new Color(0.18f, 0.22f, 0.3f, 1f), false, 52f, 18);
                 activeOptionButtons.Add(btnObj);
 
                 var button = btnObj.GetComponent<Button>();
@@ -288,7 +288,7 @@ namespace Jois.UI
                 int lineIndex = i;
                 string lineText = data.CodeLines[i];
 
-                GameObject lineObj = CreateStyledButton(bugLinesParent, lineText, new Color(0.14f, 0.16f, 0.22f, 1f), true);
+                GameObject lineObj = CreateStyledButton(bugLinesParent, lineText, new Color(0.14f, 0.16f, 0.22f, 1f), true, 28f, 15);
                 activeBugLineButtons.Add(lineObj);
 
                 var button = lineObj.GetComponent<Button>();
@@ -343,13 +343,17 @@ namespace Jois.UI
 
         private void OnCompleteLessonClicked()
         {
+            bool isFinalLevel = false;
             if (currentLessonData != null && ProgressionManager.Instance != null)
             {
+                isFinalLevel = currentLessonData.LessonNumber >= ProgressionManager.Instance.MaxLevels;
                 ProgressionManager.Instance.UnlockNextLevel(currentLessonData.LessonNumber);
             }
 
             CloseLesson();
-            ShowPrompt("🎉 Урок успешно пройден! Следующий домик открыт!");
+            ShowPrompt(isFinalLevel
+                ? "Поздравляем! Вы прошли все 10 уроков C++!"
+                : "Урок успешно пройден! Следующий домик открыт!");
         }
 
         public void CloseLesson()
@@ -371,13 +375,17 @@ namespace Jois.UI
             list.Clear();
         }
 
-        private GameObject CreateStyledButton(Transform parent, string text, Color bgColor, bool alignLeft = false)
+        private GameObject CreateStyledButton(Transform parent, string text, Color bgColor, bool alignLeft = false, float height = 46f, int fontSize = 18)
         {
             GameObject btnObj = new GameObject("DynamicButton");
             btnObj.transform.SetParent(parent, false);
 
             var rect = btnObj.AddComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(0, 42);
+            rect.sizeDelta = new Vector2(0, height);
+
+            var layoutElem = btnObj.AddComponent<LayoutElement>();
+            layoutElem.minHeight = height;
+            layoutElem.preferredHeight = height;
 
             var img = btnObj.AddComponent<Image>();
             img.color = bgColor;
@@ -394,12 +402,12 @@ namespace Jois.UI
             var textRect = textObj.AddComponent<RectTransform>();
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;
-            textRect.offsetMin = new Vector2(12, 4);
-            textRect.offsetMax = new Vector2(-12, -4);
+            textRect.offsetMin = new Vector2(12, 2);
+            textRect.offsetMax = new Vector2(-12, -2);
 
             var tmp = textObj.AddComponent<TextMeshProUGUI>();
             tmp.text = text;
-            tmp.fontSize = 18;
+            tmp.fontSize = fontSize;
             tmp.alignment = alignLeft ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
             tmp.color = Color.white;
             tmp.raycastTarget = false;

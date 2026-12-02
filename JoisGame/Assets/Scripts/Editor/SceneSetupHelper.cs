@@ -250,8 +250,8 @@ namespace Jois.Editor
             bugLinesRect.anchorMax = new Vector2(1f, 0.80f);
             bugLinesRect.sizeDelta = Vector2.zero;
             var bugLayout = bugLines.AddComponent<VerticalLayoutGroup>();
-            bugLayout.spacing = 4;
-            bugLayout.childControlHeight = false;
+            bugLayout.spacing = 3;
+            bugLayout.childControlHeight = true;
             bugLayout.childControlWidth = true;
             bugLayout.childForceExpandHeight = false;
 
@@ -322,7 +322,7 @@ namespace Jois.Editor
             compTextRect.anchorMin = Vector2.zero;
             compTextRect.anchorMax = Vector2.one;
             var compTmp = compTextObj.AddComponent<TextMeshProUGUI>();
-            compTmp.text = "Завершить урок ✔";
+            compTmp.text = "Завершить урок";
             compTmp.fontSize = 18;
             compTmp.fontStyle = FontStyles.Bold;
             compTmp.alignment = TextAlignmentOptions.Center;
@@ -363,10 +363,43 @@ namespace Jois.Editor
             Debug.Log("🎉 [Jois] Canvas с UI Урока и HUD успешно создан и сконфигурирован!");
         }
 
+        private static Material CreateColorMaterial(Color color, bool emissive = false)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            Material mat = new Material(shader);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (emissive && mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", color * 1.5f);
+            }
+            return mat;
+        }
+
         [MenuItem("Tools/Jois/2. Создать деревню из 10 домиков (Village Setup)", false, 2)]
         [MenuItem("Window/Jois/2. Создать деревню из 10 домиков (Village Setup)", false, 2)]
         public static void CreateVillageOfHouses()
         {
+            // Remove old placeholder test house if still in scene
+            GameObject oldTestHouse = GameObject.Find("House_Lesson_1");
+            if (oldTestHouse != null)
+            {
+                Undo.DestroyObjectImmediate(oldTestHouse);
+            }
+
+            // Expand ground Plane so all 10 houses stand comfortably on it
+            GameObject groundPlane = GameObject.Find("Plane");
+            if (groundPlane != null)
+            {
+                Undo.RecordObject(groundPlane.transform, "Expand Ground Plane");
+                if (groundPlane.transform.localScale.x < 10f)
+                {
+                    groundPlane.transform.localScale = new Vector3(12f, 1f, 12f);
+                }
+            }
+
             // Find or create parent
             GameObject villageParent = GameObject.Find("Village_Houses");
             if (villageParent != null)
@@ -375,6 +408,11 @@ namespace Jois.Editor
             }
             villageParent = new GameObject("Village_Houses");
             Undo.RegisterCreatedObjectUndo(villageParent, "Create Village Houses");
+
+            // Shared indicator materials
+            Material beaconMat = CreateColorMaterial(new Color(0.2f, 0.95f, 0.4f), true);
+            Material lockMat = CreateColorMaterial(new Color(0.9f, 0.2f, 0.2f), true);
+            Material doorMat = CreateColorMaterial(new Color(0.28f, 0.18f, 0.12f));
 
             // Setup colors for visual variety
             Color[] roofColors = new Color[]
@@ -406,7 +444,8 @@ namespace Jois.Editor
                 house.transform.SetParent(villageParent.transform, false);
                 house.transform.position = new Vector3(x, 1.75f, z);
                 house.transform.localScale = new Vector3(4f, 3.5f, 4f);
-                house.transform.rotation = Quaternion.LookRotation(new Vector3(0, 0, 0) - house.transform.position);
+                // Keep house strictly upright, with +Z facing center (0, 1.75, 0)
+                house.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 1.75f, 0f) - house.transform.position);
 
                 // Roof
                 GameObject roof = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -415,33 +454,61 @@ namespace Jois.Editor
                 roof.transform.localPosition = new Vector3(0f, 0.65f, 0f);
                 roof.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                 roof.transform.localScale = new Vector3(0.85f, 0.6f, 0.85f);
+                roof.GetComponent<Renderer>().sharedMaterial = CreateColorMaterial(roofColors[i]);
 
-                // Entrance Trigger
+                // Door visual (+Z is the front face facing the player)
+                GameObject door = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                door.name = "Door";
+                door.transform.SetParent(house.transform, false);
+                door.transform.localPosition = new Vector3(0f, -0.22f, 0.505f);
+                door.transform.localScale = new Vector3(0.32f, 0.55f, 0.04f);
+                door.GetComponent<Renderer>().sharedMaterial = doorMat;
+                var doorCol = door.GetComponent<Collider>();
+                if (doorCol != null) Object.DestroyImmediate(doorCol);
+
+                // 3D Level Sign above door
+                GameObject signObj = new GameObject("LevelSign");
+                signObj.transform.SetParent(house.transform, false);
+                signObj.transform.localPosition = new Vector3(0f, 0.25f, 0.53f);
+                // TextMeshPro faces local -Z, so rotate 180 on Y to face outward (+Z)
+                signObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                signObj.transform.localScale = new Vector3(0.25f, 0.285f, 0.25f);
+                var signTmp = signObj.AddComponent<TextMeshPro>();
+                signTmp.text = $"Урок {levelNum}";
+                signTmp.fontSize = 3.5f;
+                signTmp.fontStyle = FontStyles.Bold;
+                signTmp.alignment = TextAlignmentOptions.Center;
+                signTmp.color = Color.black;
+
+                // Entrance Trigger (in front of the door on +Z)
                 GameObject triggerObj = new GameObject("EntranceTrigger");
                 triggerObj.transform.SetParent(house.transform, false);
-                triggerObj.transform.localPosition = new Vector3(0f, -0.2f, -0.65f);
-                triggerObj.transform.localScale = new Vector3(0.8f, 0.8f, 0.8f);
+                triggerObj.transform.localPosition = new Vector3(0f, -0.2f, 0.72f);
+                triggerObj.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
 
                 var boxCol = triggerObj.AddComponent<BoxCollider>();
                 boxCol.isTrigger = true;
+                boxCol.size = new Vector3(1.2f, 1.2f, 1.0f);
 
                 var trigger = triggerObj.AddComponent<HouseTrigger>();
 
-                // Active Beacon (Visual marker above roof)
+                // Active Beacon (Green marker above roof)
                 GameObject beacon = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 beacon.name = "ActiveBeacon";
                 beacon.transform.SetParent(house.transform, false);
                 beacon.transform.localPosition = new Vector3(0f, 1.8f, 0f);
                 beacon.transform.localScale = new Vector3(0.2f, 0.8f, 0.2f);
+                beacon.GetComponent<Renderer>().sharedMaterial = beaconMat;
                 var beaconCol = beacon.GetComponent<Collider>();
                 if (beaconCol != null) Object.DestroyImmediate(beaconCol);
 
-                // Lock Visual (Red lock indicator)
+                // Lock Visual (Red lock indicator on the front door)
                 GameObject lockVis = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 lockVis.name = "LockVisual";
                 lockVis.transform.SetParent(house.transform, false);
-                lockVis.transform.localPosition = new Vector3(0f, 0.2f, -0.55f);
-                lockVis.transform.localScale = new Vector3(0.3f, 0.3f, 0.15f);
+                lockVis.transform.localPosition = new Vector3(0f, -0.15f, 0.54f);
+                lockVis.transform.localScale = new Vector3(0.22f, 0.22f, 0.08f);
+                lockVis.GetComponent<Renderer>().sharedMaterial = lockMat;
                 var lockCol = lockVis.GetComponent<Collider>();
                 if (lockCol != null) Object.DestroyImmediate(lockCol);
 
@@ -463,7 +530,7 @@ namespace Jois.Editor
                 so.ApplyModifiedProperties();
             }
 
-            Debug.Log("🎉 [Jois] 10 домиков-уровней успешно размещены на карте!");
+            Debug.Log("[Jois] 10 домиков-уровней успешно размещены на карте (лицом к игроку, со знаками и дверями)!");
         }
 
         [MenuItem("Tools/Jois/3. Сгенерировать все 10 ассетов уроков C++ (ScriptableObjects)", false, 3)]

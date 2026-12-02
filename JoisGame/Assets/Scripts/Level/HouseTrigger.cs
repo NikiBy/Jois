@@ -103,7 +103,7 @@ namespace Jois.Level
                     }
                     else
                     {
-                        LessonUI.Instance.ShowPrompt($"🔒 Этот уровень закрыт! Сначала пройдите Урок {LessonNumber - 1}");
+                        LessonUI.Instance.ShowPrompt($"[Закрыто] Сначала пройдите Урок {LessonNumber - 1}");
                     }
                 }
             }
@@ -140,7 +140,7 @@ namespace Jois.Level
                     }
                     else
                     {
-                        LessonUI.Instance.ShowPrompt($"🔒 Этот уровень закрыт! Сначала пройдите Урок {LessonNumber - 1}");
+                        LessonUI.Instance.ShowPrompt($"[Закрыто] Сначала пройдите Урок {LessonNumber - 1}");
                     }
                 }
             }
