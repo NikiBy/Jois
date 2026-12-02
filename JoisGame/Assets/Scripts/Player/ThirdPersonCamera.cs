@@ -1,5 +1,9 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Jois.UI;
+#if UNITY_WEBGL
+using UnityEngine.Rendering.Universal;
+#endif
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -44,6 +48,14 @@ namespace Jois.Player
             yaw = angles.y;
             pitch = angles.x;
 
+            // Disable URP PostProcessing & HDR on WebGL to prevent stripped UberPost shader black screen
+#if UNITY_WEBGL
+            var cam = GetComponent<Camera>();
+            if (cam != null) cam.allowHDR = false;
+            var urpCamData = GetComponent<UniversalAdditionalCameraData>();
+            if (urpCamData != null) urpCamData.renderPostProcessing = false;
+#endif
+
             // Lock cursor for comfortable game experience
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -66,6 +78,20 @@ namespace Jois.Player
         private void HandleInput()
         {
             if (LessonUI.Instance != null && LessonUI.Instance.IsWindowOpen) return;
+
+            // Allow clicking canvas (outside UI buttons) to lock pointer in WebGL/Desktop
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+#if ENABLE_INPUT_SYSTEM
+                bool clicked = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+#else
+                bool clicked = Input.GetMouseButtonDown(0);
+#endif
+                if (clicked && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                {
+                    SetCursorState(true);
+                }
+            }
 
             Vector2 mouseDelta = GetMouseDelta();
 
