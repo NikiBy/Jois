@@ -695,6 +695,194 @@ namespace Jois.Editor
             return mesh;
         }
 
+        private static Mesh GetOrCreateGrassTuftMesh(string assetPath)
+        {
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            bool isNew = mesh == null;
+            if (isNew)
+            {
+                mesh = new Mesh { name = "GrassTuft" };
+            }
+            else
+            {
+                mesh.Clear();
+            }
+
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+
+            // 5 outward-leaning double-sided grass blades in a natural tuft
+            int bladeCount = 5;
+            for (int b = 0; b < bladeCount; b++)
+            {
+                float angle = (b / (float)bladeCount) * Mathf.PI * 2f + 0.3f;
+                Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Vector3 side = new Vector3(-dir.z, 0f, dir.x);
+
+                float height = 0.42f + (b % 3) * 0.12f;
+                float lean = 0.18f + (b % 2) * 0.08f;
+                float halfW = 0.055f;
+
+                Vector3 root = dir * 0.05f;
+                Vector3 left = root - side * halfW;
+                Vector3 right = root + side * halfW;
+                Vector3 tip = root + dir * lean + Vector3.up * height;
+
+                // Front side
+                int i0 = verts.Count;
+                verts.Add(left); verts.Add(tip); verts.Add(right);
+                tris.Add(i0); tris.Add(i0 + 1); tris.Add(i0 + 2);
+
+                // Back side (visible from all 360 angles)
+                int i1 = verts.Count;
+                verts.Add(right); verts.Add(tip); verts.Add(left);
+                tris.Add(i1); tris.Add(i1 + 1); tris.Add(i1 + 2);
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            if (isNew) AssetDatabase.CreateAsset(mesh, assetPath);
+            else EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        private static Texture2D GetOrCreateGrassTexture(string pngPath)
+        {
+            if (!System.IO.File.Exists(pngPath))
+            {
+                int size = 128;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+                var rng = new System.Random(42);
+                Color baseCol = new Color(0.24f, 0.48f, 0.22f);
+
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float n = (float)(rng.NextDouble() * 0.14 - 0.07);
+                        float blade = ((x * 7 + y * 13) % 19 == 0) ? 0.06f : 0f;
+                        Color c = new Color(
+                            Mathf.Clamp01(baseCol.r + n * 0.7f + blade * 0.4f),
+                            Mathf.Clamp01(baseCol.g + n + blade),
+                            Mathf.Clamp01(baseCol.b + n * 0.5f),
+                            1f);
+                        tex.SetPixel(x, y, c);
+                    }
+                }
+                tex.Apply();
+                System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(pngPath, ImportAssetOptions.ForceUpdate);
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(pngPath);
+        }
+
+        private static void SpawnLampPost(Transform parent, string name, Vector3 pos, Mesh coneMesh, Material ironMat, Material stoneMat, Material glassMat)
+        {
+            GameObject lamp = new GameObject(name);
+            lamp.transform.SetParent(parent, false);
+            lamp.transform.position = pos;
+
+            // Stone base pedestal
+            GameObject basePedestal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            basePedestal.name = "Base";
+            basePedestal.transform.SetParent(lamp.transform, false);
+            basePedestal.transform.localPosition = new Vector3(0f, 0.18f, 0f);
+            basePedestal.transform.localScale = new Vector3(0.45f, 0.18f, 0.45f);
+            basePedestal.GetComponent<Renderer>().sharedMaterial = stoneMat;
+
+            // Iron pole
+            GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pole.name = "Pole";
+            pole.transform.SetParent(lamp.transform, false);
+            pole.transform.localPosition = new Vector3(0f, 1.85f, 0f);
+            pole.transform.localScale = new Vector3(0.14f, 1.65f, 0.14f);
+            pole.GetComponent<Renderer>().sharedMaterial = ironMat;
+
+            // Decorative collar ring
+            GameObject collar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            collar.name = "Collar";
+            collar.transform.SetParent(lamp.transform, false);
+            collar.transform.localPosition = new Vector3(0f, 3.35f, 0f);
+            collar.transform.localScale = new Vector3(0.28f, 0.06f, 0.28f);
+            collar.GetComponent<Renderer>().sharedMaterial = ironMat;
+            Object.DestroyImmediate(collar.GetComponent<Collider>());
+
+            // Lantern bottom housing plate
+            GameObject housingBase = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            housingBase.name = "LanternBase";
+            housingBase.transform.SetParent(lamp.transform, false);
+            housingBase.transform.localPosition = new Vector3(0f, 3.50f, 0f);
+            housingBase.transform.localScale = new Vector3(0.42f, 0.05f, 0.42f);
+            housingBase.GetComponent<Renderer>().sharedMaterial = ironMat;
+            Object.DestroyImmediate(housingBase.GetComponent<Collider>());
+
+            // Glowing glass lantern core (round cylinder)
+            GameObject lanternCore = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            lanternCore.name = "LanternGlass";
+            lanternCore.transform.SetParent(lamp.transform, false);
+            lanternCore.transform.localPosition = new Vector3(0f, 3.74f, 0f);
+            lanternCore.transform.localScale = new Vector3(0.32f, 0.21f, 0.32f);
+            lanternCore.GetComponent<Renderer>().sharedMaterial = glassMat;
+            Object.DestroyImmediate(lanternCore.GetComponent<Collider>());
+
+            // 4 thin iron cage struts around glass
+            for (int c = 0; c < 4; c++)
+            {
+                float a = (c * 90f + 45f) * Mathf.Deg2Rad;
+                GameObject strut = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                strut.name = $"Strut_{c}";
+                strut.transform.SetParent(lamp.transform, false);
+                strut.transform.localPosition = new Vector3(Mathf.Cos(a) * 0.17f, 3.74f, Mathf.Sin(a) * 0.17f);
+                strut.transform.localScale = new Vector3(0.03f, 0.22f, 0.03f);
+                strut.GetComponent<Renderer>().sharedMaterial = ironMat;
+                Object.DestroyImmediate(strut.GetComponent<Collider>());
+            }
+
+            // Pointed cone cap on top of lantern
+            GameObject cap = new GameObject("LanternCap");
+            cap.transform.SetParent(lamp.transform, false);
+            cap.transform.localPosition = new Vector3(0f, 3.94f, 0f);
+            cap.transform.localScale = new Vector3(0.56f, 0.26f, 0.56f);
+            cap.AddComponent<MeshFilter>().sharedMesh = coneMesh;
+            cap.AddComponent<MeshRenderer>().sharedMaterial = ironMat;
+
+            // Finial knob
+            GameObject finial = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            finial.name = "Finial";
+            finial.transform.SetParent(lamp.transform, false);
+            finial.transform.localPosition = new Vector3(0f, 4.22f, 0f);
+            finial.transform.localScale = new Vector3(0.10f, 0.10f, 0.10f);
+            finial.GetComponent<Renderer>().sharedMaterial = ironMat;
+            Object.DestroyImmediate(finial.GetComponent<Collider>());
+
+            // Warm point light
+            GameObject lightObj = new GameObject("WarmLight");
+            lightObj.transform.SetParent(lamp.transform, false);
+            lightObj.transform.localPosition = new Vector3(0f, 3.75f, 0f);
+            var pointLight = lightObj.AddComponent<Light>();
+            pointLight.type = LightType.Point;
+            pointLight.color = new Color(1f, 0.85f, 0.55f);
+            pointLight.range = 10f;
+            pointLight.intensity = 2.0f;
+        }
+
+        private static float DistanceToSegmentXZ(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector2 p2 = new Vector2(p.x, p.z);
+            Vector2 a2 = new Vector2(a.x, a.z);
+            Vector2 b2 = new Vector2(b.x, b.z);
+            Vector2 ab = b2 - a2;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 0.0001f) return Vector2.Distance(p2, a2);
+            float t = Mathf.Clamp01(Vector2.Dot(p2 - a2, ab) / lenSq);
+            return Vector2.Distance(p2, a2 + t * ab);
+        }
+
         private static Material GetOrCreateSkyboxMaterial(string assetPath)
         {
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
@@ -834,6 +1022,8 @@ namespace Jois.Editor
             Mesh roofMesh = GetOrCreateGableRoofMesh("Assets/Data/Village/GableRoof.asset");
             Mesh diamondMesh = GetOrCreateDiamondMesh("Assets/Data/Village/DiamondBeacon.asset");
             Mesh coneMesh = GetOrCreateConeMesh("Assets/Data/Village/PineCone.asset");
+            Mesh grassTuftMesh = GetOrCreateGrassTuftMesh("Assets/Data/Village/GrassTuft.asset");
+            Texture2D grassTex = GetOrCreateGrassTexture("Assets/Data/Village/GrassTex.png");
 
             // Apply vibrant skybox & horizon fog
             Material skyMat = GetOrCreateSkyboxMaterial("Assets/Data/Village/DaySkybox.mat");
@@ -855,8 +1045,19 @@ namespace Jois.Editor
                 Undo.DestroyObjectImmediate(oldTestHouse);
             }
 
-            // Expand and color ground Plane so all 10 houses & forest sit on lush grass
-            Material grassMat = GetOrCreateMaterial("Assets/Data/Village/GrassMat.mat", new Color(0.26f, 0.50f, 0.24f));
+            // Expand and texture ground Plane so all 10 houses & forest sit on lush textured grass
+            Material grassMat = GetOrCreateMaterial("Assets/Data/Village/GrassMat.mat", new Color(0.88f, 0.96f, 0.88f));
+            if (grassTex != null)
+            {
+                grassMat.mainTexture = grassTex;
+                grassMat.mainTextureScale = new Vector2(45f, 45f);
+                if (grassMat.HasProperty("_BaseMap"))
+                {
+                    grassMat.SetTexture("_BaseMap", grassTex);
+                    grassMat.SetTextureScale("_BaseMap", new Vector2(45f, 45f));
+                }
+                EditorUtility.SetDirty(grassMat);
+            }
             GameObject groundPlane = GameObject.Find("Plane");
             if (groundPlane != null)
             {
@@ -897,6 +1098,12 @@ namespace Jois.Editor
             Material hillMat = GetOrCreateMaterial("Assets/Data/Village/HillMat.mat", new Color(0.22f, 0.44f, 0.22f));
             Material rockMat = GetOrCreateMaterial("Assets/Data/Village/RockMat.mat", new Color(0.50f, 0.52f, 0.54f));
             Material lampPostMat = GetOrCreateMaterial("Assets/Data/Village/LampPostMat.mat", new Color(0.18f, 0.20f, 0.24f));
+            Material grassTuftMat = GetOrCreateMaterial("Assets/Data/Village/GrassTuftMat.mat", new Color(0.28f, 0.58f, 0.22f));
+            Material yellowFlowerMat = GetOrCreateMaterial("Assets/Data/Village/YellowFlowerMat.mat", new Color(0.98f, 0.84f, 0.20f));
+            Material whiteFlowerMat = GetOrCreateMaterial("Assets/Data/Village/WhiteFlowerMat.mat", new Color(0.96f, 0.96f, 0.94f));
+
+            var houseCenters = new System.Collections.Generic.List<Vector3>();
+            var porchCenters = new System.Collections.Generic.List<Vector3>();
 
             // Central stone plaza (flat, safe around player spawn)
             GameObject plaza = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -1169,6 +1376,9 @@ namespace Jois.Editor
                 // Pathway from Central Plaza to House Porch
                 Vector3 pathStart = Vector3.zero;
                 Vector3 porchWorld = new Vector3(x, 0f, z) + house.transform.forward * 4.2f;
+                houseCenters.Add(new Vector3(x, 0f, z));
+                porchCenters.Add(porchWorld);
+
                 Vector3 pathMid = (pathStart + porchWorld) * 0.5f;
                 float pathLen = Vector3.Distance(pathStart, porchWorld);
 
@@ -1181,28 +1391,12 @@ namespace Jois.Editor
                 path.GetComponent<Renderer>().sharedMaterial = pathMat;
                 Object.DestroyImmediate(path.GetComponent<Collider>());
 
-                // Cozy lamppost near alternate paths
+                // Stylized street lantern near alternate paths
                 if (i % 2 == 0)
                 {
                     Vector3 sideOffset = Vector3.Cross(Vector3.up, (porchWorld - pathStart).normalized) * 2.8f;
                     Vector3 lampPos = Vector3.Lerp(pathStart, porchWorld, 0.65f) + sideOffset;
-
-                    GameObject lamp = new GameObject($"LampPost_{levelNum}");
-                    lamp.transform.SetParent(envParent.transform, false);
-                    lamp.transform.position = lampPos;
-
-                    GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    pole.transform.SetParent(lamp.transform, false);
-                    pole.transform.localPosition = new Vector3(0f, 1.8f, 0f);
-                    pole.transform.localScale = new Vector3(0.16f, 1.8f, 0.16f);
-                    pole.GetComponent<Renderer>().sharedMaterial = lampPostMat;
-
-                    GameObject lantern = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    lantern.transform.SetParent(lamp.transform, false);
-                    lantern.transform.localPosition = new Vector3(0f, 3.7f, 0f);
-                    lantern.transform.localScale = new Vector3(0.45f, 0.5f, 0.45f);
-                    lantern.GetComponent<Renderer>().sharedMaterial = windowMat;
-                    Object.DestroyImmediate(lantern.GetComponent<Collider>());
+                    SpawnLampPost(envParent.transform, $"LampPost_{levelNum}", lampPos, coneMesh, lampPostMat, plinthMat, windowMat);
                 }
 
                 // Alternating trees between houses
@@ -1248,9 +1442,19 @@ namespace Jois.Editor
             {
                 float ba = (b / 14f) * Mathf.PI * 2f + 0.2f;
                 float br = 22f + (b % 3) * 6f;
-                // Keep south side open too
                 Vector3 bPos = new Vector3(Mathf.Sin(ba) * br, 0.45f, Mathf.Cos(ba) * br - 8f);
                 if (Vector3.Distance(bPos, Vector3.zero) < 11f) continue;
+
+                bool onPath = false;
+                for (int pIdx = 0; pIdx < porchCenters.Count; pIdx++)
+                {
+                    if (DistanceToSegmentXZ(bPos, Vector3.zero, porchCenters[pIdx]) < 2.6f)
+                    {
+                        onPath = true;
+                        break;
+                    }
+                }
+                if (onPath) continue;
 
                 GameObject bush = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 bush.name = $"Bush_{b}";
@@ -1259,6 +1463,69 @@ namespace Jois.Editor
                 bush.transform.localScale = new Vector3(1.6f, 1.1f, 1.6f);
                 bush.GetComponent<Renderer>().sharedMaterial = leavesMat;
                 Object.DestroyImmediate(bush.GetComponent<Collider>());
+            }
+
+            // 3D Meadow Grass Tufts & Wildflowers across the field
+            GameObject meadowParent = new GameObject("Meadow_Grass");
+            meadowParent.transform.SetParent(envParent.transform, false);
+            var meadowRng = new System.Random(2026);
+
+            for (int g = 0; g < 260; g++)
+            {
+                float gx = (float)(meadowRng.NextDouble() * 110.0 - 55.0);
+                float gz = (float)(meadowRng.NextDouble() * 110.0 - 50.0);
+                Vector3 gPos = new Vector3(gx, 0f, gz);
+
+                // Keep off Central Plaza
+                if (Vector3.Distance(gPos, Vector3.zero) < 7.8f) continue;
+
+                // Keep off Houses
+                bool nearHouse = false;
+                for (int hIdx = 0; hIdx < houseCenters.Count; hIdx++)
+                {
+                    if (Vector3.Distance(gPos, houseCenters[hIdx]) < 5.6f)
+                    {
+                        nearHouse = true;
+                        break;
+                    }
+                }
+                if (nearHouse) continue;
+
+                // Keep off Stone Paths
+                bool nearPath = false;
+                for (int pIdx = 0; pIdx < porchCenters.Count; pIdx++)
+                {
+                    if (DistanceToSegmentXZ(gPos, Vector3.zero, porchCenters[pIdx]) < 1.85f)
+                    {
+                        nearPath = true;
+                        break;
+                    }
+                }
+                if (nearPath) continue;
+
+                GameObject tuft = new GameObject($"Grass_{g}");
+                tuft.transform.SetParent(meadowParent.transform, false);
+                tuft.transform.position = gPos;
+                tuft.transform.rotation = Quaternion.Euler(0f, (float)meadowRng.NextDouble() * 360f, 0f);
+                float gs = 0.85f + (float)meadowRng.NextDouble() * 0.65f;
+                tuft.transform.localScale = new Vector3(gs, gs, gs);
+                tuft.AddComponent<MeshFilter>().sharedMesh = grassTuftMesh;
+                var tuftRend = tuft.AddComponent<MeshRenderer>();
+                tuftRend.sharedMaterial = grassTuftMat;
+                tuftRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+                // Add occasional wildflowers alongside grass tufts
+                if (g % 3 == 0)
+                {
+                    GameObject flower = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    flower.name = $"Flower_{g}";
+                    flower.transform.SetParent(tuft.transform, false);
+                    flower.transform.localPosition = new Vector3(0.08f, 0.36f, 0.04f);
+                    flower.transform.localScale = new Vector3(0.14f, 0.09f, 0.14f);
+                    int fType = g % 9;
+                    flower.GetComponent<Renderer>().sharedMaterial = (fType == 0) ? flowerMat : (fType == 3 ? yellowFlowerMat : whiteFlowerMat);
+                    Object.DestroyImmediate(flower.GetComponent<Collider>());
+                }
             }
 
             // Scenic Rolling Green Hills around horizon
@@ -1281,7 +1548,7 @@ namespace Jois.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[Jois] Деревня обновлена: крупные домики, тропинки, фонари, лес, холмы и голубое небо с туманом!");
+            Debug.Log("[Jois] Деревня обновлена: красивые фонари со светом, 3D-трава с цветами на лугу, крупные домики и холмы!");
         }
 
         [MenuItem("Tools/Jois/3. Сгенерировать все 10 ассетов уроков C++ (ScriptableObjects)", false, 3)]
