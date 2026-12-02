@@ -21,10 +21,82 @@ namespace Jois.Editor
             Debug.Log("[Jois] Полная настройка проекта завершена (Уроки + UI + Деревня)!");
         }
 
+        private static Sprite GetOrCreateRoundedSprite(string pngPath = "Assets/Data/Village/RoundedRect.png")
+        {
+            EnsureFolder("Assets", "Data");
+            EnsureFolder("Assets/Data", "Village");
+
+            if (!System.IO.File.Exists(pngPath))
+            {
+                int size = 64;
+                int radius = 14;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                float rSq = radius * radius;
+
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float alpha = 1f;
+                        int cx = x < radius ? radius : (x >= size - radius ? size - radius - 1 : x);
+                        int cy = y < radius ? radius : (y >= size - radius ? size - radius - 1 : y);
+
+                        if (cx != x && cy != y)
+                        {
+                            float dx = x - cx;
+                            float dy = y - cy;
+                            float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                            alpha = Mathf.Clamp01(radius - dist + 0.5f);
+                        }
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                    }
+                }
+                tex.Apply();
+                System.IO.File.WriteAllBytes(pngPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(pngPath, ImportAssetOptions.ForceUpdate);
+            }
+
+            var importer = AssetImporter.GetAtPath(pngPath) as TextureImporter;
+            if (importer != null)
+            {
+                bool needsReimport = importer.textureType != TextureImporterType.Sprite ||
+                                     importer.spriteImportMode != SpriteImportMode.Single ||
+                                     importer.spriteBorder != new Vector4(14, 14, 14, 14);
+                if (needsReimport)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.spriteBorder = new Vector4(14, 14, 14, 14);
+                    importer.mipmapEnabled = false;
+                    importer.SaveAndReimport();
+                }
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(pngPath);
+        }
+
+        private static void ApplyRoundedStyle(Image img, Sprite roundedSprite, Color borderColor, float borderThickness = 2f)
+        {
+            if (img != null && roundedSprite != null)
+            {
+                img.sprite = roundedSprite;
+                img.type = Image.Type.Sliced;
+            }
+            if (img != null && borderColor.a > 0f)
+            {
+                var outline = img.gameObject.GetComponent<Outline>();
+                if (outline == null) outline = img.gameObject.AddComponent<Outline>();
+                outline.effectColor = borderColor;
+                outline.effectDistance = new Vector2(borderThickness, -borderThickness);
+            }
+        }
+
         [MenuItem("Tools/Jois/1. Создать или обновить Canvas (UI Урока + HUD)", false, 1)]
         [MenuItem("Window/Jois/1. Создать или обновить Canvas (UI Урока + HUD)", false, 1)]
         public static void CreateLessonUI()
         {
+            Sprite roundedSprite = GetOrCreateRoundedSprite();
             // 1. Ensure ProgressionManager & AudioManager in scene
             var progManager = Object.FindAnyObjectByType<ProgressionManager>();
             if (progManager == null)
@@ -84,30 +156,47 @@ namespace Jois.Editor
                 lessonUI = canvasObj.AddComponent<LessonUI>();
             }
 
-            // 5. Prompt Panel (Bottom-center hint)
+            // 5. Prompt / Toast Notification Panel (Bottom-center card with accent stripe)
             Transform existingPrompt = canvasObj.transform.Find("PromptPanel");
             if (existingPrompt != null) Object.DestroyImmediate(existingPrompt.gameObject);
 
             GameObject promptObj = new GameObject("PromptPanel");
             promptObj.transform.SetParent(canvasObj.transform, false);
             var promptRect = promptObj.AddComponent<RectTransform>();
-            promptRect.anchorMin = new Vector2(0.5f, 0.12f);
-            promptRect.anchorMax = new Vector2(0.5f, 0.12f);
+            promptRect.anchorMin = new Vector2(0.5f, 0.11f);
+            promptRect.anchorMax = new Vector2(0.5f, 0.11f);
             promptRect.pivot = new Vector2(0.5f, 0.5f);
-            promptRect.sizeDelta = new Vector2(680, 60);
+            promptRect.sizeDelta = new Vector2(740, 72);
 
             var promptBg = promptObj.AddComponent<Image>();
-            promptBg.color = new Color(0.08f, 0.1f, 0.15f, 0.9f);
+            promptBg.color = new Color(0.09f, 0.13f, 0.20f, 0.94f);
+            ApplyRoundedStyle(promptBg, roundedSprite, new Color(0.32f, 0.68f, 0.95f, 0.75f), 2f);
+
+            // Left vertical accent bar inside toast notification
+            GameObject accentObj = new GameObject("AccentBar");
+            accentObj.transform.SetParent(promptObj.transform, false);
+            var accentRect = accentObj.AddComponent<RectTransform>();
+            accentRect.anchorMin = new Vector2(0f, 0.14f);
+            accentRect.anchorMax = new Vector2(0f, 0.86f);
+            accentRect.pivot = new Vector2(0f, 0.5f);
+            accentRect.anchoredPosition = new Vector2(14f, 0f);
+            accentRect.sizeDelta = new Vector2(8f, 0f);
+            var accentImg = accentObj.AddComponent<Image>();
+            accentImg.color = new Color(0.32f, 0.76f, 1f, 1f);
+            ApplyRoundedStyle(accentImg, roundedSprite, Color.clear);
+            accentImg.raycastTarget = false;
 
             GameObject promptTextObj = new GameObject("Text");
             promptTextObj.transform.SetParent(promptObj.transform, false);
             var promptTextRect = promptTextObj.AddComponent<RectTransform>();
             promptTextRect.anchorMin = Vector2.zero;
             promptTextRect.anchorMax = Vector2.one;
-            promptTextRect.sizeDelta = Vector2.zero;
+            promptTextRect.offsetMin = new Vector2(36, 8);
+            promptTextRect.offsetMax = new Vector2(-24, -8);
             var promptTmp = promptTextObj.AddComponent<TextMeshProUGUI>();
             promptTmp.text = "Нажмите [E], чтобы открыть урок";
             promptTmp.fontSize = 24;
+            promptTmp.fontStyle = FontStyles.Bold;
             promptTmp.alignment = TextAlignmentOptions.Center;
             promptTmp.color = Color.white;
             promptTmp.raycastTarget = false;
@@ -125,7 +214,8 @@ namespace Jois.Editor
             hudRect.sizeDelta = Vector2.zero;
 
             var hudBg = hudObj.AddComponent<Image>();
-            hudBg.color = new Color(0.1f, 0.12f, 0.16f, 0.85f);
+            hudBg.color = new Color(0.10f, 0.13f, 0.19f, 0.90f);
+            ApplyRoundedStyle(hudBg, roundedSprite, new Color(0.30f, 0.65f, 0.95f, 0.55f), 1.5f);
 
             GameObject hudTextObj = new GameObject("HUDText");
             hudTextObj.transform.SetParent(hudObj.transform, false);
@@ -155,7 +245,8 @@ namespace Jois.Editor
             winRect.sizeDelta = new Vector2(1280, 760);
 
             var winBg = windowObj.AddComponent<Image>();
-            winBg.color = new Color(0.1f, 0.12f, 0.16f, 0.98f);
+            winBg.color = new Color(0.09f, 0.11f, 0.16f, 0.98f);
+            ApplyRoundedStyle(winBg, roundedSprite, new Color(0.30f, 0.68f, 0.98f, 0.65f), 2.5f);
 
             // Title
             GameObject titleObj = new GameObject("TitleText");
@@ -180,15 +271,16 @@ namespace Jois.Editor
             theoryCardRect.sizeDelta = Vector2.zero;
 
             var theoryCardBg = theoryCard.AddComponent<Image>();
-            theoryCardBg.color = new Color(0.14f, 0.16f, 0.22f, 0.8f);
+            theoryCardBg.color = new Color(0.13f, 0.16f, 0.22f, 0.90f);
+            ApplyRoundedStyle(theoryCardBg, roundedSprite, new Color(0.24f, 0.30f, 0.42f, 0.6f), 1.5f);
 
             GameObject theoryTextObj = new GameObject("TheoryText");
             theoryTextObj.transform.SetParent(theoryCard.transform, false);
             var theoryTextRect = theoryTextObj.AddComponent<RectTransform>();
             theoryTextRect.anchorMin = Vector2.zero;
             theoryTextRect.anchorMax = Vector2.one;
-            theoryTextRect.offsetMin = new Vector2(20, 20);
-            theoryTextRect.offsetMax = new Vector2(-20, -20);
+            theoryTextRect.offsetMin = new Vector2(22, 22);
+            theoryTextRect.offsetMax = new Vector2(-22, -22);
             var theoryTmp = theoryTextObj.AddComponent<TextMeshProUGUI>();
             theoryTmp.text = "Теоретический материал урока...";
             theoryTmp.fontSize = 22;
@@ -205,7 +297,8 @@ namespace Jois.Editor
             taskCardRect.sizeDelta = Vector2.zero;
 
             var taskCardBg = taskCard.AddComponent<Image>();
-            taskCardBg.color = new Color(0.13f, 0.15f, 0.2f, 0.8f);
+            taskCardBg.color = new Color(0.12f, 0.15f, 0.21f, 0.92f);
+            ApplyRoundedStyle(taskCardBg, roundedSprite, new Color(0.26f, 0.40f, 0.60f, 0.65f), 1.5f);
 
             // 7.1 Quiz Container
             GameObject quizCont = new GameObject("QuizContainer");
@@ -285,14 +378,15 @@ namespace Jois.Editor
 
             var feedbackBg = feedbackObj.AddComponent<Image>();
             feedbackBg.color = new Color(0.12f, 0.45f, 0.2f, 0.95f);
+            ApplyRoundedStyle(feedbackBg, roundedSprite, new Color(1f, 1f, 1f, 0.2f), 1.5f);
 
             GameObject feedbackTextObj = new GameObject("FeedbackText");
             feedbackTextObj.transform.SetParent(feedbackObj.transform, false);
             var fbTextRect = feedbackTextObj.AddComponent<RectTransform>();
             fbTextRect.anchorMin = Vector2.zero;
             fbTextRect.anchorMax = Vector2.one;
-            fbTextRect.offsetMin = new Vector2(16, 8);
-            fbTextRect.offsetMax = new Vector2(-16, -8);
+            fbTextRect.offsetMin = new Vector2(18, 8);
+            fbTextRect.offsetMax = new Vector2(-18, -8);
             var fbTmp = feedbackTextObj.AddComponent<TextMeshProUGUI>();
             fbTmp.text = "Пояснение ответа...";
             fbTmp.fontSize = 20;
@@ -310,6 +404,7 @@ namespace Jois.Editor
 
             var closeBtnImg = closeBtnObj.AddComponent<Image>();
             closeBtnImg.color = new Color(0.25f, 0.28f, 0.35f, 1f);
+            ApplyRoundedStyle(closeBtnImg, roundedSprite, new Color(0.45f, 0.52f, 0.65f, 0.6f), 1.5f);
             var closeBtn = closeBtnObj.AddComponent<Button>();
 
             GameObject closeTextObj = new GameObject("Text");
@@ -334,6 +429,7 @@ namespace Jois.Editor
 
             var compBtnImg = compBtnObj.AddComponent<Image>();
             compBtnImg.color = new Color(0.15f, 0.65f, 0.35f, 1f);
+            ApplyRoundedStyle(compBtnImg, roundedSprite, new Color(0.35f, 0.90f, 0.55f, 0.6f), 1.5f);
             var compBtn = compBtnObj.AddComponent<Button>();
 
             GameObject compTextObj = new GameObject("Text");
@@ -361,7 +457,8 @@ namespace Jois.Editor
             resetRect.sizeDelta = Vector2.zero;
 
             var resetImg = resetBtnObj.AddComponent<Image>();
-            resetImg.color = new Color(0.22f, 0.25f, 0.32f, 0.85f);
+            resetImg.color = new Color(0.20f, 0.24f, 0.32f, 0.88f);
+            ApplyRoundedStyle(resetImg, roundedSprite, new Color(0.35f, 0.45f, 0.60f, 0.6f), 1.2f);
             var resetBtn = resetBtnObj.AddComponent<Button>();
 
             GameObject resetTextObj = new GameObject("Text");
@@ -390,6 +487,7 @@ namespace Jois.Editor
 
             var vicBg = victoryObj.AddComponent<Image>();
             vicBg.color = new Color(0.08f, 0.12f, 0.18f, 0.98f);
+            ApplyRoundedStyle(vicBg, roundedSprite, new Color(0.28f, 0.88f, 0.55f, 0.75f), 2.5f);
 
             GameObject vicTitleObj = new GameObject("VictoryTitle");
             vicTitleObj.transform.SetParent(victoryObj.transform, false);
@@ -428,7 +526,9 @@ namespace Jois.Editor
             vicResRect.anchorMin = new Vector2(0.08f, 0.08f);
             vicResRect.anchorMax = new Vector2(0.46f, 0.22f);
             vicResRect.sizeDelta = Vector2.zero;
-            vicRestartObj.AddComponent<Image>().color = new Color(0.25f, 0.45f, 0.78f, 1f);
+            var vicResImg = vicRestartObj.AddComponent<Image>();
+            vicResImg.color = new Color(0.25f, 0.45f, 0.78f, 1f);
+            ApplyRoundedStyle(vicResImg, roundedSprite, new Color(0.45f, 0.70f, 1f, 0.6f), 1.5f);
             var vicRestartBtn = vicRestartObj.AddComponent<Button>();
 
             GameObject vicResTxtObj = new GameObject("Text");
@@ -450,7 +550,9 @@ namespace Jois.Editor
             vicContRect.anchorMin = new Vector2(0.54f, 0.08f);
             vicContRect.anchorMax = new Vector2(0.92f, 0.22f);
             vicContRect.sizeDelta = Vector2.zero;
-            vicContObj.AddComponent<Image>().color = new Color(0.18f, 0.65f, 0.35f, 1f);
+            var vicContImg = vicContObj.AddComponent<Image>();
+            vicContImg.color = new Color(0.18f, 0.65f, 0.35f, 1f);
+            ApplyRoundedStyle(vicContImg, roundedSprite, new Color(0.35f, 0.90f, 0.55f, 0.6f), 1.5f);
             var vicContBtn = vicContObj.AddComponent<Button>();
 
             GameObject vicContTxtObj = new GameObject("Text");
@@ -468,8 +570,11 @@ namespace Jois.Editor
 
             // Bind Serialized References
             SerializedObject so = new SerializedObject(lessonUI);
+            so.FindProperty("roundedSprite").objectReferenceValue = roundedSprite;
             so.FindProperty("windowPanel").objectReferenceValue = windowObj;
             so.FindProperty("promptPanel").objectReferenceValue = promptObj;
+            so.FindProperty("promptBackground").objectReferenceValue = promptBg;
+            so.FindProperty("promptAccentBar").objectReferenceValue = accentImg;
             so.FindProperty("quizContainer").objectReferenceValue = quizCont;
             so.FindProperty("bugContainer").objectReferenceValue = bugCont;
             so.FindProperty("feedbackPanel").objectReferenceValue = feedbackObj;
@@ -1105,12 +1210,12 @@ namespace Jois.Editor
             var houseCenters = new System.Collections.Generic.List<Vector3>();
             var porchCenters = new System.Collections.Generic.List<Vector3>();
 
-            // Central stone plaza (flat, safe around player spawn)
+            // Central stone plaza (flat, cleanly above path height to prevent Z-fighting)
             GameObject plaza = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             plaza.name = "CentralPlaza";
             plaza.transform.SetParent(envParent.transform, false);
-            plaza.transform.position = new Vector3(0f, 0.015f, 0f);
-            plaza.transform.localScale = new Vector3(14f, 0.02f, 14f);
+            plaza.transform.position = new Vector3(0f, 0.02f, 0f);
+            plaza.transform.localScale = new Vector3(14f, 0.015f, 14f);
             plaza.GetComponent<Renderer>().sharedMaterial = pathMat;
             Object.DestroyImmediate(plaza.GetComponent<Collider>());
 
@@ -1142,23 +1247,23 @@ namespace Jois.Editor
                 GameObject house = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 house.name = $"House_Level_{levelNum}";
                 house.transform.SetParent(villageParent.transform, false);
-                house.transform.position = new Vector3(x, 2.7f, z);
+                house.transform.position = new Vector3(x, 2.72f, z);
                 house.transform.localScale = new Vector3(6.8f, 5.4f, 6.8f);
-                // Keep house strictly upright, with +Z facing center (0, 2.7, 0)
-                Vector3 lookDir = new Vector3(0f, 2.7f, 0f) - house.transform.position;
+                // Keep house strictly upright, with +Z facing center (0, 2.72, 0)
+                Vector3 lookDir = new Vector3(0f, 2.72f, 0f) - house.transform.position;
                 house.transform.rotation = Quaternion.LookRotation(lookDir);
                 house.GetComponent<Renderer>().sharedMaterial = wallMat;
 
-                // Stone base plinth
+                // Stone base plinth (proud of corner beams & embedded slightly below ground to prevent Z-fighting)
                 GameObject plinth = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 plinth.name = "Plinth";
                 plinth.transform.SetParent(house.transform, false);
-                plinth.transform.localPosition = new Vector3(0f, -0.45f, 0f);
-                plinth.transform.localScale = new Vector3(1.06f, 0.12f, 1.06f);
+                plinth.transform.localPosition = new Vector3(0f, -0.445f, 0f);
+                plinth.transform.localScale = new Vector3(1.10f, 0.14f, 1.10f);
                 plinth.GetComponent<Renderer>().sharedMaterial = plinthMat;
                 Object.DestroyImmediate(plinth.GetComponent<Collider>());
 
-                // 4 Corner Timber Beams (breaks up box silhouette!)
+                // 4 Corner Timber Beams (starts cleanly on top of Plinth)
                 for (int cx = -1; cx <= 1; cx += 2)
                 {
                     for (int cz = -1; cz <= 1; cz += 2)
@@ -1166,8 +1271,8 @@ namespace Jois.Editor
                         GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
                         beam.name = $"CornerBeam_{cx}_{cz}";
                         beam.transform.SetParent(house.transform, false);
-                        beam.transform.localPosition = new Vector3(cx * 0.495f, 0.0f, cz * 0.495f);
-                        beam.transform.localScale = new Vector3(0.07f, 1.01f, 0.07f);
+                        beam.transform.localPosition = new Vector3(cx * 0.495f, 0.055f, cz * 0.495f);
+                        beam.transform.localScale = new Vector3(0.07f, 0.87f, 0.07f);
                         beam.GetComponent<Renderer>().sharedMaterial = timberMat;
                         Object.DestroyImmediate(beam.GetComponent<Collider>());
                     }
@@ -1244,8 +1349,8 @@ namespace Jois.Editor
                 GameObject step = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 step.name = "PorchStep";
                 step.transform.SetParent(house.transform, false);
-                step.transform.localPosition = new Vector3(0f, -0.46f, 0.58f);
-                step.transform.localScale = new Vector3(0.40f, 0.08f, 0.20f);
+                step.transform.localPosition = new Vector3(0f, -0.46f, 0.59f);
+                step.transform.localScale = new Vector3(0.40f, 0.10f, 0.20f);
                 step.GetComponent<Renderer>().sharedMaterial = plinthMat;
                 Object.DestroyImmediate(step.GetComponent<Collider>());
 
@@ -1375,7 +1480,7 @@ namespace Jois.Editor
 
                 // Pathway from Central Plaza to House Porch
                 Vector3 pathStart = Vector3.zero;
-                Vector3 porchWorld = new Vector3(x, 0f, z) + house.transform.forward * 4.2f;
+                Vector3 porchWorld = new Vector3(x, 0f, z) + house.transform.forward * 4.65f;
                 houseCenters.Add(new Vector3(x, 0f, z));
                 porchCenters.Add(porchWorld);
 
@@ -1385,9 +1490,9 @@ namespace Jois.Editor
                 GameObject path = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 path.name = $"Path_Level_{levelNum}";
                 path.transform.SetParent(envParent.transform, false);
-                path.transform.position = new Vector3(pathMid.x, 0.012f, pathMid.z);
+                path.transform.position = new Vector3(pathMid.x, 0.010f, pathMid.z);
                 path.transform.rotation = Quaternion.LookRotation(porchWorld - pathStart);
-                path.transform.localScale = new Vector3(2.2f, 0.025f, pathLen);
+                path.transform.localScale = new Vector3(2.2f, 0.015f, pathLen);
                 path.GetComponent<Renderer>().sharedMaterial = pathMat;
                 Object.DestroyImmediate(path.GetComponent<Collider>());
 
@@ -1470,7 +1575,7 @@ namespace Jois.Editor
             meadowParent.transform.SetParent(envParent.transform, false);
             var meadowRng = new System.Random(2026);
 
-            for (int g = 0; g < 260; g++)
+            for (int g = 0; g < 420; g++)
             {
                 float gx = (float)(meadowRng.NextDouble() * 110.0 - 55.0);
                 float gz = (float)(meadowRng.NextDouble() * 110.0 - 50.0);
@@ -1507,7 +1612,7 @@ namespace Jois.Editor
                 tuft.transform.SetParent(meadowParent.transform, false);
                 tuft.transform.position = gPos;
                 tuft.transform.rotation = Quaternion.Euler(0f, (float)meadowRng.NextDouble() * 360f, 0f);
-                float gs = 0.85f + (float)meadowRng.NextDouble() * 0.65f;
+                float gs = 1.05f + (float)meadowRng.NextDouble() * 0.70f;
                 tuft.transform.localScale = new Vector3(gs, gs, gs);
                 tuft.AddComponent<MeshFilter>().sharedMesh = grassTuftMesh;
                 var tuftRend = tuft.AddComponent<MeshRenderer>();

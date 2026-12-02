@@ -10,13 +10,23 @@ using UnityEngine.InputSystem.UI;
 
 namespace Jois.UI
 {
+    public enum ToastStyle
+    {
+        Info,
+        Success,
+        Warning
+    }
+
     public class LessonUI : MonoBehaviour
     {
         public static LessonUI Instance { get; private set; }
 
-        [Header("UI Panels")]
+        [Header("UI Panels & Styling")]
+        [SerializeField] private Sprite roundedSprite;
         [SerializeField] private GameObject windowPanel;
         [SerializeField] private GameObject promptPanel;
+        [SerializeField] private Image promptBackground;
+        [SerializeField] private Image promptAccentBar;
         [SerializeField] private GameObject quizContainer;
         [SerializeField] private GameObject bugContainer;
         [SerializeField] private GameObject feedbackPanel;
@@ -207,16 +217,71 @@ namespace Jois.UI
             }
         }
 
+        private Coroutine toastAutoHideCoroutine;
+
         public void ShowPrompt(string message)
+        {
+            ShowToast(message, ToastStyle.Info, 0f);
+        }
+
+        public void ShowWarningPrompt(string message)
+        {
+            ShowToast(message, ToastStyle.Warning, 0f);
+        }
+
+        public void ShowToast(string message, ToastStyle style, float autoHideSeconds = 0f)
         {
             if (IsWindowOpen) return;
 
+            if (toastAutoHideCoroutine != null)
+            {
+                StopCoroutine(toastAutoHideCoroutine);
+                toastAutoHideCoroutine = null;
+            }
+
             if (promptText != null) promptText.text = message;
+
+            if (promptBackground != null && promptAccentBar != null)
+            {
+                switch (style)
+                {
+                    case ToastStyle.Success:
+                        promptBackground.color = new Color(0.08f, 0.24f, 0.16f, 0.96f);
+                        promptAccentBar.color = new Color(0.22f, 0.88f, 0.48f, 1f);
+                        break;
+                    case ToastStyle.Warning:
+                        promptBackground.color = new Color(0.26f, 0.10f, 0.11f, 0.96f);
+                        promptAccentBar.color = new Color(0.95f, 0.32f, 0.30f, 1f);
+                        break;
+                    default:
+                        promptBackground.color = new Color(0.09f, 0.13f, 0.20f, 0.94f);
+                        promptAccentBar.color = new Color(0.32f, 0.76f, 1.00f, 1f);
+                        break;
+                }
+            }
+
             if (promptPanel != null) promptPanel.SetActive(true);
+
+            if (autoHideSeconds > 0f)
+            {
+                toastAutoHideCoroutine = StartCoroutine(AutoHideToastRoutine(autoHideSeconds));
+            }
+        }
+
+        private System.Collections.IEnumerator AutoHideToastRoutine(float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            HidePrompt();
+            toastAutoHideCoroutine = null;
         }
 
         public void HidePrompt()
         {
+            if (toastAutoHideCoroutine != null)
+            {
+                StopCoroutine(toastAutoHideCoroutine);
+                toastAutoHideCoroutine = null;
+            }
             if (promptPanel != null) promptPanel.SetActive(false);
         }
 
@@ -418,9 +483,9 @@ namespace Jois.UI
 
             AudioManager.EnsureInstance().PlayLevelComplete();
             CloseLesson();
-            ShowPrompt(isFinalLevel
+            ShowToast(isFinalLevel
                 ? "Поздравляем! Вы прошли все 10 уроков C++!"
-                : "Урок успешно пройден! Следующий домик открыт!");
+                : "Урок успешно пройден! Следующий домик открыт!", ToastStyle.Success, 4.0f);
         }
 
         public void OpenVictory()
@@ -476,6 +541,15 @@ namespace Jois.UI
 
             var img = btnObj.AddComponent<Image>();
             img.color = bgColor;
+            if (roundedSprite != null)
+            {
+                img.sprite = roundedSprite;
+                img.type = Image.Type.Sliced;
+            }
+
+            var outline = btnObj.AddComponent<Outline>();
+            outline.effectColor = new Color(0.28f, 0.36f, 0.48f, 0.75f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
 
             var button = btnObj.AddComponent<Button>();
             ColorBlock cb = button.colors;

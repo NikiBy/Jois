@@ -104,7 +104,7 @@ namespace Jois.Level
                     }
                     else
                     {
-                        LessonUI.Instance.ShowPrompt($"[Закрыто] Сначала пройдите Урок {LessonNumber - 1}");
+                        LessonUI.Instance.ShowWarningPrompt($"[Закрыто] Сначала пройдите Урок {LessonNumber - 1}");
                     }
                 }
             }
@@ -141,7 +141,7 @@ namespace Jois.Level
                     }
                     else
                     {
-                        LessonUI.Instance.ShowPrompt($"[Закрыто] Сначала пройдите Урок {LessonNumber - 1}");
+                        LessonUI.Instance.ShowWarningPrompt($"[Закрыто] Сначала пройдите Урок {LessonNumber - 1}");
                     }
                 }
             }
