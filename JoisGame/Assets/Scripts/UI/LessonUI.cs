@@ -4,6 +4,7 @@ using UnityEngine.UI;
 using TMPro;
 using Jois.Player;
 using Jois.Level;
+using Jois.Audio;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 
@@ -19,6 +20,7 @@ namespace Jois.UI
         [SerializeField] private GameObject quizContainer;
         [SerializeField] private GameObject bugContainer;
         [SerializeField] private GameObject feedbackPanel;
+        [SerializeField] private GameObject victoryPanel;
 
         [Header("Text Fields")]
         [SerializeField] private TextMeshProUGUI titleText;
@@ -33,6 +35,9 @@ namespace Jois.UI
         [SerializeField] private Transform bugLinesParent;
         [SerializeField] private Button closeButton;
         [SerializeField] private Button completeLessonButton;
+        [SerializeField] private Button victoryContinueButton;
+        [SerializeField] private Button victoryRestartButton;
+        [SerializeField] private Button hudResetButton;
         [SerializeField] private Image feedbackBackground;
 
         [Header("HUD")]
@@ -41,13 +46,14 @@ namespace Jois.UI
         private PlayerController playerController;
         private ThirdPersonCamera thirdPersonCamera;
         private bool isWindowOpen = false;
+        private bool isVictoryOpen = false;
         private LessonData currentLessonData;
         private bool isCurrentLessonSolved = false;
 
         private readonly List<GameObject> activeOptionButtons = new List<GameObject>();
         private readonly List<GameObject> activeBugLineButtons = new List<GameObject>();
 
-        public bool IsWindowOpen => isWindowOpen;
+        public bool IsWindowOpen => isWindowOpen || isVictoryOpen;
 
         private void Awake()
         {
@@ -63,7 +69,11 @@ namespace Jois.UI
             if (closeButton != null)
             {
                 closeButton.onClick.RemoveAllListeners();
-                closeButton.onClick.AddListener(CloseLesson);
+                closeButton.onClick.AddListener(() =>
+                {
+                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    CloseLesson();
+                });
             }
 
             if (completeLessonButton != null)
@@ -72,9 +82,43 @@ namespace Jois.UI
                 completeLessonButton.onClick.AddListener(OnCompleteLessonClicked);
             }
 
+            if (victoryContinueButton != null)
+            {
+                victoryContinueButton.onClick.RemoveAllListeners();
+                victoryContinueButton.onClick.AddListener(() =>
+                {
+                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    CloseVictory();
+                });
+            }
+
+            if (victoryRestartButton != null)
+            {
+                victoryRestartButton.onClick.RemoveAllListeners();
+                victoryRestartButton.onClick.AddListener(() =>
+                {
+                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    if (ProgressionManager.Instance != null) ProgressionManager.Instance.ResetProgress();
+                    CloseVictory();
+                    ShowPrompt("Прогресс сброшен! Начните заново с Урока 1.");
+                });
+            }
+
+            if (hudResetButton != null)
+            {
+                hudResetButton.onClick.RemoveAllListeners();
+                hudResetButton.onClick.AddListener(() =>
+                {
+                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    if (ProgressionManager.Instance != null) ProgressionManager.Instance.ResetProgress();
+                    ShowPrompt("Прогресс сброшен до Урока 1.");
+                });
+            }
+
             if (windowPanel != null) windowPanel.SetActive(false);
             if (promptPanel != null) promptPanel.SetActive(false);
             if (feedbackPanel != null) feedbackPanel.SetActive(false);
+            if (victoryPanel != null) victoryPanel.SetActive(false);
         }
 
         private void Start()
@@ -101,7 +145,10 @@ namespace Jois.UI
             if (hudProgressText != null)
             {
                 int max = ProgressionManager.Instance != null ? ProgressionManager.Instance.MaxLevels : 10;
-                hudProgressText.text = $"Прогресс: {unlockedLevel} / {max} уровней";
+                bool courseDone = ProgressionManager.Instance != null && ProgressionManager.Instance.IsCourseCompleted;
+                hudProgressText.text = courseDone
+                    ? $"Курс пройден: {max} / {max}!"
+                    : $"Прогресс: {unlockedLevel} / {max} уровней";
             }
         }
 
@@ -147,18 +194,22 @@ namespace Jois.UI
 
         private void Update()
         {
-            if (isWindowOpen)
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
-                if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                if (isWindowOpen)
                 {
                     CloseLesson();
+                }
+                else if (isVictoryOpen)
+                {
+                    CloseVictory();
                 }
             }
         }
 
         public void ShowPrompt(string message)
         {
-            if (isWindowOpen) return;
+            if (IsWindowOpen) return;
 
             if (promptText != null) promptText.text = message;
             if (promptPanel != null) promptPanel.SetActive(true);
@@ -261,6 +312,7 @@ namespace Jois.UI
             if (selectedIndex == data.CorrectQuizIndex)
             {
                 if (img != null) img.color = new Color(0.18f, 0.65f, 0.28f, 1f); // Green
+                if (AudioManager.Instance != null) AudioManager.Instance.PlaySuccess();
                 ShowFeedback(true, $"Верно! {data.QuizExplanation}");
                 isCurrentLessonSolved = true;
                 SetCompleteButtonState(true);
@@ -268,6 +320,7 @@ namespace Jois.UI
             else
             {
                 if (img != null) img.color = new Color(0.8f, 0.25f, 0.22f, 1f); // Red
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayError();
                 ShowFeedback(false, "Не совсем так. Вспомните теорию слева и попробуйте другой вариант!");
             }
         }
@@ -303,6 +356,7 @@ namespace Jois.UI
             if (selectedLineIndex == data.BugLineIndex)
             {
                 if (img != null) img.color = new Color(0.18f, 0.65f, 0.28f, 1f); // Green
+                if (AudioManager.Instance != null) AudioManager.Instance.PlaySuccess();
                 ShowFeedback(true, $"Отлично! {data.BugExplanation}");
                 isCurrentLessonSolved = true;
                 SetCompleteButtonState(true);
@@ -310,6 +364,7 @@ namespace Jois.UI
             else
             {
                 if (img != null) img.color = new Color(0.8f, 0.25f, 0.22f, 1f); // Red
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayError();
                 string hint = !string.IsNullOrEmpty(data.GeneralHint) ? data.GeneralHint : "В этой строке синтаксис верный. Проверьте другие строки!";
                 ShowFeedback(false, $"Ошибка в другой строке! {hint}");
             }
@@ -350,10 +405,40 @@ namespace Jois.UI
                 ProgressionManager.Instance.UnlockNextLevel(currentLessonData.LessonNumber);
             }
 
+            if (isFinalLevel && victoryPanel != null)
+            {
+                isWindowOpen = false;
+                if (windowPanel != null) windowPanel.SetActive(false);
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayVictory();
+                OpenVictory();
+                return;
+            }
+
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayLevelComplete();
             CloseLesson();
             ShowPrompt(isFinalLevel
                 ? "Поздравляем! Вы прошли все 10 уроков C++!"
                 : "Урок успешно пройден! Следующий домик открыт!");
+        }
+
+        public void OpenVictory()
+        {
+            isVictoryOpen = true;
+            HidePrompt();
+            FindPlayerReferences();
+
+            if (victoryPanel != null) victoryPanel.SetActive(true);
+            if (playerController != null) playerController.CanMove = false;
+            if (thirdPersonCamera != null) thirdPersonCamera.SetCursorState(false);
+        }
+
+        public void CloseVictory()
+        {
+            isVictoryOpen = false;
+            if (victoryPanel != null) victoryPanel.SetActive(false);
+
+            if (playerController != null) playerController.CanMove = true;
+            if (thirdPersonCamera != null) thirdPersonCamera.SetCursorState(true);
         }
 
         public void CloseLesson()

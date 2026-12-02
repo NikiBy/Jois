@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using TMPro;
 using Jois.UI;
 using Jois.Level;
+using Jois.Audio;
 
 namespace Jois.Editor
 {
@@ -14,13 +15,21 @@ namespace Jois.Editor
         [MenuItem("Window/Jois/1. Создать или обновить Canvas (UI Урока + HUD)", false, 1)]
         public static void CreateLessonUI()
         {
-            // 1. Ensure ProgressionManager in scene
+            // 1. Ensure ProgressionManager & AudioManager in scene
             var progManager = Object.FindAnyObjectByType<ProgressionManager>();
             if (progManager == null)
             {
                 var mgrObj = new GameObject("ProgressionManager");
                 progManager = mgrObj.AddComponent<ProgressionManager>();
                 Undo.RegisterCreatedObjectUndo(mgrObj, "Create ProgressionManager");
+            }
+
+            var audioManager = Object.FindAnyObjectByType<AudioManager>();
+            if (audioManager == null)
+            {
+                var audioObj = new GameObject("AudioManager");
+                audioManager = audioObj.AddComponent<AudioManager>();
+                Undo.RegisterCreatedObjectUndo(audioObj, "Create AudioManager");
             }
 
             // 2. Find or create Canvas
@@ -330,6 +339,123 @@ namespace Jois.Editor
             compTmp.color = Color.white;
             compTmp.raycastTarget = false;
 
+            // 7.5 HUD Reset Progress Button (Top-left below HUDPanel)
+            Transform existingReset = canvasObj.transform.Find("HUDResetButton");
+            if (existingReset != null) Object.DestroyImmediate(existingReset.gameObject);
+
+            GameObject resetBtnObj = new GameObject("HUDResetButton");
+            resetBtnObj.transform.SetParent(canvasObj.transform, false);
+            var resetRect = resetBtnObj.AddComponent<RectTransform>();
+            resetRect.anchorMin = new Vector2(0.02f, 0.855f);
+            resetRect.anchorMax = new Vector2(0.16f, 0.90f);
+            resetRect.sizeDelta = Vector2.zero;
+
+            var resetImg = resetBtnObj.AddComponent<Image>();
+            resetImg.color = new Color(0.22f, 0.25f, 0.32f, 0.85f);
+            var resetBtn = resetBtnObj.AddComponent<Button>();
+
+            GameObject resetTextObj = new GameObject("Text");
+            resetTextObj.transform.SetParent(resetBtnObj.transform, false);
+            var resetTextRect = resetTextObj.AddComponent<RectTransform>();
+            resetTextRect.anchorMin = Vector2.zero;
+            resetTextRect.anchorMax = Vector2.one;
+            var resetTmp = resetTextObj.AddComponent<TextMeshProUGUI>();
+            resetTmp.text = "Сброс прогресса";
+            resetTmp.fontSize = 16;
+            resetTmp.alignment = TextAlignmentOptions.Center;
+            resetTmp.color = new Color(0.85f, 0.9f, 1f, 1f);
+            resetTmp.raycastTarget = false;
+
+            // 8. Victory Panel (Shown after completing Level 10)
+            Transform existingVictory = canvasObj.transform.Find("VictoryPanel");
+            if (existingVictory != null) Object.DestroyImmediate(existingVictory.gameObject);
+
+            GameObject victoryObj = new GameObject("VictoryPanel");
+            victoryObj.transform.SetParent(canvasObj.transform, false);
+            var vicRect = victoryObj.AddComponent<RectTransform>();
+            vicRect.anchorMin = new Vector2(0.5f, 0.5f);
+            vicRect.anchorMax = new Vector2(0.5f, 0.5f);
+            vicRect.pivot = new Vector2(0.5f, 0.5f);
+            vicRect.sizeDelta = new Vector2(820, 480);
+
+            var vicBg = victoryObj.AddComponent<Image>();
+            vicBg.color = new Color(0.08f, 0.12f, 0.18f, 0.98f);
+
+            GameObject vicTitleObj = new GameObject("VictoryTitle");
+            vicTitleObj.transform.SetParent(victoryObj.transform, false);
+            var vicTitleRect = vicTitleObj.AddComponent<RectTransform>();
+            vicTitleRect.anchorMin = new Vector2(0.06f, 0.74f);
+            vicTitleRect.anchorMax = new Vector2(0.94f, 0.92f);
+            vicTitleRect.sizeDelta = Vector2.zero;
+            var vicTitleTmp = vicTitleObj.AddComponent<TextMeshProUGUI>();
+            vicTitleTmp.text = "ПОЗДРАВЛЯЕМ! КУРС C++ ПРОЙДЕН!";
+            vicTitleTmp.fontSize = 34;
+            vicTitleTmp.fontStyle = FontStyles.Bold;
+            vicTitleTmp.alignment = TextAlignmentOptions.Center;
+            vicTitleTmp.color = new Color(0.3f, 0.95f, 0.55f, 1f);
+
+            GameObject vicBodyObj = new GameObject("VictoryBody");
+            vicBodyObj.transform.SetParent(victoryObj.transform, false);
+            var vicBodyRect = vicBodyObj.AddComponent<RectTransform>();
+            vicBodyRect.anchorMin = new Vector2(0.08f, 0.28f);
+            vicBodyRect.anchorMax = new Vector2(0.92f, 0.72f);
+            vicBodyRect.sizeDelta = Vector2.zero;
+            var vicBodyTmp = vicBodyObj.AddComponent<TextMeshProUGUI>();
+            vicBodyTmp.text =
+                "Вы успешно прошли все 10 домиков Деревни программистов (10 / 10)!\n\n" +
+                "Освоенные темы: функция main(), типы данных, потоки cin/cout, ветвления if/else, " +
+                "циклы for, массивы, строки std::string, функции, указатели и динамическая память.\n\n" +
+                "Присвоен ранг: C++ Junior Coder!";
+            vicBodyTmp.fontSize = 22;
+            vicBodyTmp.lineSpacing = 4f;
+            vicBodyTmp.alignment = TextAlignmentOptions.Center;
+            vicBodyTmp.color = Color.white;
+
+            // Victory Buttons
+            GameObject vicRestartObj = new GameObject("RestartButton");
+            vicRestartObj.transform.SetParent(victoryObj.transform, false);
+            var vicResRect = vicRestartObj.AddComponent<RectTransform>();
+            vicResRect.anchorMin = new Vector2(0.08f, 0.08f);
+            vicResRect.anchorMax = new Vector2(0.46f, 0.22f);
+            vicResRect.sizeDelta = Vector2.zero;
+            vicRestartObj.AddComponent<Image>().color = new Color(0.25f, 0.45f, 0.78f, 1f);
+            var vicRestartBtn = vicRestartObj.AddComponent<Button>();
+
+            GameObject vicResTxtObj = new GameObject("Text");
+            vicResTxtObj.transform.SetParent(vicRestartObj.transform, false);
+            var vicResTxtRect = vicResTxtObj.AddComponent<RectTransform>();
+            vicResTxtRect.anchorMin = Vector2.zero;
+            vicResTxtRect.anchorMax = Vector2.one;
+            var vicResTmp = vicResTxtObj.AddComponent<TextMeshProUGUI>();
+            vicResTmp.text = "Пройти курс заново";
+            vicResTmp.fontSize = 22;
+            vicResTmp.fontStyle = FontStyles.Bold;
+            vicResTmp.alignment = TextAlignmentOptions.Center;
+            vicResTmp.color = Color.white;
+            vicResTmp.raycastTarget = false;
+
+            GameObject vicContObj = new GameObject("ContinueButton");
+            vicContObj.transform.SetParent(victoryObj.transform, false);
+            var vicContRect = vicContObj.AddComponent<RectTransform>();
+            vicContRect.anchorMin = new Vector2(0.54f, 0.08f);
+            vicContRect.anchorMax = new Vector2(0.92f, 0.22f);
+            vicContRect.sizeDelta = Vector2.zero;
+            vicContObj.AddComponent<Image>().color = new Color(0.18f, 0.65f, 0.35f, 1f);
+            var vicContBtn = vicContObj.AddComponent<Button>();
+
+            GameObject vicContTxtObj = new GameObject("Text");
+            vicContTxtObj.transform.SetParent(vicContObj.transform, false);
+            var vicContTxtRect = vicContTxtObj.AddComponent<RectTransform>();
+            vicContTxtRect.anchorMin = Vector2.zero;
+            vicContTxtRect.anchorMax = Vector2.one;
+            var vicContTmp = vicContTxtObj.AddComponent<TextMeshProUGUI>();
+            vicContTmp.text = "Продолжить прогулку";
+            vicContTmp.fontSize = 22;
+            vicContTmp.fontStyle = FontStyles.Bold;
+            vicContTmp.alignment = TextAlignmentOptions.Center;
+            vicContTmp.color = Color.white;
+            vicContTmp.raycastTarget = false;
+
             // Bind Serialized References
             SerializedObject so = new SerializedObject(lessonUI);
             so.FindProperty("windowPanel").objectReferenceValue = windowObj;
@@ -337,6 +463,7 @@ namespace Jois.Editor
             so.FindProperty("quizContainer").objectReferenceValue = quizCont;
             so.FindProperty("bugContainer").objectReferenceValue = bugCont;
             so.FindProperty("feedbackPanel").objectReferenceValue = feedbackObj;
+            so.FindProperty("victoryPanel").objectReferenceValue = victoryObj;
 
             so.FindProperty("titleText").objectReferenceValue = titleTmp;
             so.FindProperty("theoryText").objectReferenceValue = theoryTmp;
@@ -349,6 +476,9 @@ namespace Jois.Editor
             so.FindProperty("bugLinesParent").objectReferenceValue = bugLines.transform;
             so.FindProperty("closeButton").objectReferenceValue = closeBtn;
             so.FindProperty("completeLessonButton").objectReferenceValue = compBtn;
+            so.FindProperty("victoryContinueButton").objectReferenceValue = vicContBtn;
+            so.FindProperty("victoryRestartButton").objectReferenceValue = vicRestartBtn;
+            so.FindProperty("hudResetButton").objectReferenceValue = resetBtn;
             so.FindProperty("feedbackBackground").objectReferenceValue = feedbackBg;
             so.FindProperty("hudProgressText").objectReferenceValue = hudTmp;
             so.ApplyModifiedProperties();
@@ -357,11 +487,12 @@ namespace Jois.Editor
             windowObj.SetActive(false);
             promptObj.SetActive(false);
             feedbackObj.SetActive(false);
+            victoryObj.SetActive(false);
 
             Selection.activeGameObject = canvasObj;
             EditorUtility.SetDirty(canvasObj);
 
-            Debug.Log("🎉 [Jois] Canvas с UI Урока и HUD успешно создан и сконфигурирован!");
+            Debug.Log("[Jois] Canvas с UI Урока, HUD, кнопкой сброса, AudioManager и экраном победы создан!");
         }
 
         private static void EnsureFolder(string parent, string folderName)
@@ -485,6 +616,130 @@ namespace Jois.Editor
             return mesh;
         }
 
+        private static Mesh GetOrCreateConeMesh(string assetPath)
+        {
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            if (mesh != null) return mesh;
+
+            mesh = new Mesh { name = "PineCone" };
+            int segments = 10;
+            Vector3 apex = new Vector3(0f, 1f, 0f);
+            Vector3 baseCenter = Vector3.zero;
+
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = (i / (float)segments) * Mathf.PI * 2f;
+                float a1 = ((i + 1) / (float)segments) * Mathf.PI * 2f;
+                Vector3 p0 = new Vector3(Mathf.Cos(a0) * 0.5f, 0f, Mathf.Sin(a0) * 0.5f);
+                Vector3 p1 = new Vector3(Mathf.Cos(a1) * 0.5f, 0f, Mathf.Sin(a1) * 0.5f);
+
+                // Side triangle (outward normal)
+                int idx = verts.Count;
+                verts.Add(p1);
+                verts.Add(apex);
+                verts.Add(p0);
+                tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+
+                // Bottom triangle
+                int bIdx = verts.Count;
+                verts.Add(baseCenter);
+                verts.Add(p0);
+                verts.Add(p1);
+                tris.Add(bIdx); tris.Add(bIdx + 1); tris.Add(bIdx + 2);
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            AssetDatabase.CreateAsset(mesh, assetPath);
+            return mesh;
+        }
+
+        private static Material GetOrCreateSkyboxMaterial(string assetPath)
+        {
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+            if (mat == null)
+            {
+                Shader skyShader = Shader.Find("Skybox/Procedural");
+                if (skyShader == null) return null;
+                mat = new Material(skyShader);
+                AssetDatabase.CreateAsset(mat, assetPath);
+            }
+
+            if (mat.HasProperty("_SkyTint")) mat.SetColor("_SkyTint", new Color(0.28f, 0.56f, 0.92f));
+            if (mat.HasProperty("_GroundColor")) mat.SetColor("_GroundColor", new Color(0.32f, 0.45f, 0.28f));
+            if (mat.HasProperty("_AtmosphereThickness")) mat.SetFloat("_AtmosphereThickness", 0.95f);
+            if (mat.HasProperty("_SunSize")) mat.SetFloat("_SunSize", 0.045f);
+            if (mat.HasProperty("_Exposure")) mat.SetFloat("_Exposure", 1.15f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static void SpawnLeafyTree(Transform parent, Vector3 pos, float scale, Material trunkMat, Material leavesMat)
+        {
+            GameObject tree = new GameObject("LeafyTree");
+            tree.transform.SetParent(parent, false);
+            tree.transform.position = pos;
+
+            GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trunk.name = "Trunk";
+            trunk.transform.SetParent(tree.transform, false);
+            trunk.transform.localPosition = new Vector3(0f, 1.4f * scale, 0f);
+            trunk.transform.localScale = new Vector3(0.5f * scale, 1.4f * scale, 0.5f * scale);
+            trunk.GetComponent<Renderer>().sharedMaterial = trunkMat;
+
+            Vector3[] crownOffsets = new Vector3[]
+            {
+                new Vector3(0f, 3.6f, 0f),
+                new Vector3(0.75f, 3.1f, 0.45f),
+                new Vector3(-0.7f, 3.0f, -0.4f)
+            };
+            float[] crownScales = new float[] { 2.8f, 2.0f, 2.1f };
+
+            for (int c = 0; c < crownOffsets.Length; c++)
+            {
+                GameObject crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                crown.name = $"Crown_{c}";
+                crown.transform.SetParent(tree.transform, false);
+                crown.transform.localPosition = crownOffsets[c] * scale;
+                float s = crownScales[c] * scale;
+                crown.transform.localScale = new Vector3(s, s * 0.9f, s);
+                crown.GetComponent<Renderer>().sharedMaterial = leavesMat;
+                Object.DestroyImmediate(crown.GetComponent<Collider>());
+            }
+        }
+
+        private static void SpawnPineTree(Transform parent, Vector3 pos, float scale, Mesh coneMesh, Material trunkMat, Material pineMat)
+        {
+            GameObject tree = new GameObject("PineTree");
+            tree.transform.SetParent(parent, false);
+            tree.transform.position = pos;
+
+            GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trunk.name = "Trunk";
+            trunk.transform.SetParent(tree.transform, false);
+            trunk.transform.localPosition = new Vector3(0f, 1.2f * scale, 0f);
+            trunk.transform.localScale = new Vector3(0.42f * scale, 1.2f * scale, 0.42f * scale);
+            trunk.GetComponent<Renderer>().sharedMaterial = trunkMat;
+
+            for (int tier = 0; tier < 3; tier++)
+            {
+                GameObject cone = new GameObject($"PineTier_{tier}");
+                cone.transform.SetParent(tree.transform, false);
+                cone.transform.localPosition = new Vector3(0f, (1.6f + tier * 1.25f) * scale, 0f);
+                float width = (3.4f - tier * 0.85f) * scale;
+                float height = (2.4f - tier * 0.25f) * scale;
+                cone.transform.localScale = new Vector3(width, height, width);
+                cone.AddComponent<MeshFilter>().sharedMesh = coneMesh;
+                cone.AddComponent<MeshRenderer>().sharedMaterial = pineMat;
+            }
+        }
+
         [MenuItem("Tools/Jois/2. Создать деревню из 10 домиков (Village Setup)", false, 2)]
         [MenuItem("Window/Jois/2. Создать деревню из 10 домиков (Village Setup)", false, 2)]
         public static void CreateVillageOfHouses()
@@ -494,6 +749,20 @@ namespace Jois.Editor
 
             Mesh roofMesh = GetOrCreateGableRoofMesh("Assets/Data/Village/GableRoof.asset");
             Mesh diamondMesh = GetOrCreateDiamondMesh("Assets/Data/Village/DiamondBeacon.asset");
+            Mesh coneMesh = GetOrCreateConeMesh("Assets/Data/Village/PineCone.asset");
+
+            // Apply vibrant skybox & horizon fog
+            Material skyMat = GetOrCreateSkyboxMaterial("Assets/Data/Village/DaySkybox.mat");
+            if (skyMat != null)
+            {
+                RenderSettings.skybox = skyMat;
+                DynamicGI.UpdateEnvironment();
+            }
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 65f;
+            RenderSettings.fogEndDistance = 175f;
+            RenderSettings.fogColor = new Color(0.70f, 0.84f, 0.95f);
 
             // Remove old placeholder test house if still in scene
             GameObject oldTestHouse = GameObject.Find("House_Lesson_1");
@@ -502,16 +771,13 @@ namespace Jois.Editor
                 Undo.DestroyObjectImmediate(oldTestHouse);
             }
 
-            // Expand and color ground Plane so all 10 houses sit on green grass
-            Material grassMat = GetOrCreateMaterial("Assets/Data/Village/GrassMat.mat", new Color(0.28f, 0.52f, 0.25f));
+            // Expand and color ground Plane so all 10 houses & forest sit on lush grass
+            Material grassMat = GetOrCreateMaterial("Assets/Data/Village/GrassMat.mat", new Color(0.26f, 0.50f, 0.24f));
             GameObject groundPlane = GameObject.Find("Plane");
             if (groundPlane != null)
             {
                 Undo.RecordObject(groundPlane.transform, "Expand Ground Plane");
-                if (groundPlane.transform.localScale.x < 10f)
-                {
-                    groundPlane.transform.localScale = new Vector3(12f, 1f, 12f);
-                }
+                groundPlane.transform.localScale = new Vector3(22f, 1f, 22f);
                 var planeRend = groundPlane.GetComponent<Renderer>();
                 if (planeRend != null) planeRend.sharedMaterial = grassMat;
             }
@@ -525,16 +791,33 @@ namespace Jois.Editor
             villageParent = new GameObject("Village_Houses");
             Undo.RegisterCreatedObjectUndo(villageParent, "Create Village Houses");
 
+            GameObject envParent = new GameObject("Village_Environment");
+            envParent.transform.SetParent(villageParent.transform, false);
+
             // Shared persistent materials
             Material wallMat = GetOrCreateMaterial("Assets/Data/Village/WallMat.mat", new Color(0.93f, 0.89f, 0.80f));
             Material plinthMat = GetOrCreateMaterial("Assets/Data/Village/PlinthMat.mat", new Color(0.42f, 0.44f, 0.48f));
+            Material pathMat = GetOrCreateMaterial("Assets/Data/Village/PathMat.mat", new Color(0.76f, 0.69f, 0.54f));
             Material doorMat = GetOrCreateMaterial("Assets/Data/Village/DoorMat.mat", new Color(0.36f, 0.22f, 0.13f));
             Material signBoardMat = GetOrCreateMaterial("Assets/Data/Village/SignBoardMat.mat", new Color(0.16f, 0.18f, 0.24f));
             Material windowMat = GetOrCreateMaterial("Assets/Data/Village/WindowMat.mat", new Color(1f, 0.88f, 0.48f), true);
             Material beaconMat = GetOrCreateMaterial("Assets/Data/Village/BeaconMat.mat", new Color(0.2f, 0.95f, 0.45f), true);
             Material lockMat = GetOrCreateMaterial("Assets/Data/Village/LockMat.mat", new Color(0.92f, 0.22f, 0.22f), true);
             Material trunkMat = GetOrCreateMaterial("Assets/Data/Village/TrunkMat.mat", new Color(0.38f, 0.25f, 0.14f));
-            Material leavesMat = GetOrCreateMaterial("Assets/Data/Village/LeavesMat.mat", new Color(0.18f, 0.45f, 0.20f));
+            Material leavesMat = GetOrCreateMaterial("Assets/Data/Village/LeavesMat.mat", new Color(0.20f, 0.48f, 0.20f));
+            Material pineMat = GetOrCreateMaterial("Assets/Data/Village/PineMat.mat", new Color(0.12f, 0.36f, 0.18f));
+            Material hillMat = GetOrCreateMaterial("Assets/Data/Village/HillMat.mat", new Color(0.22f, 0.44f, 0.22f));
+            Material rockMat = GetOrCreateMaterial("Assets/Data/Village/RockMat.mat", new Color(0.50f, 0.52f, 0.54f));
+            Material lampPostMat = GetOrCreateMaterial("Assets/Data/Village/LampPostMat.mat", new Color(0.18f, 0.20f, 0.24f));
+
+            // Central stone plaza (flat, safe around player spawn)
+            GameObject plaza = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            plaza.name = "CentralPlaza";
+            plaza.transform.SetParent(envParent.transform, false);
+            plaza.transform.position = new Vector3(0f, 0.015f, 0f);
+            plaza.transform.localScale = new Vector3(14f, 0.02f, 14f);
+            plaza.GetComponent<Renderer>().sharedMaterial = pathMat;
+            Object.DestroyImmediate(plaza.GetComponent<Collider>());
 
             // Setup roof colors for visual variety
             Color[] roofColors = new Color[]
@@ -555,19 +838,20 @@ namespace Jois.Editor
             {
                 int levelNum = i + 1;
 
-                // Arrange houses in a semi-circular pleasant village street
+                // Arrange large houses in a wide scenic semi-circular street
                 float angle = (i - 4.5f) * 16f * Mathf.Deg2Rad;
-                float radius = 32f;
+                float radius = 44f;
                 float x = Mathf.Sin(angle) * radius;
-                float z = Mathf.Cos(angle) * radius - 15f;
+                float z = Mathf.Cos(angle) * radius - 14f;
 
                 GameObject house = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 house.name = $"House_Level_{levelNum}";
                 house.transform.SetParent(villageParent.transform, false);
-                house.transform.position = new Vector3(x, 1.6f, z);
-                house.transform.localScale = new Vector3(4.2f, 3.2f, 4.2f);
-                // Keep house strictly upright, with +Z facing center (0, 1.6, 0)
-                house.transform.rotation = Quaternion.LookRotation(new Vector3(0f, 1.6f, 0f) - house.transform.position);
+                house.transform.position = new Vector3(x, 2.7f, z);
+                house.transform.localScale = new Vector3(6.8f, 5.4f, 6.8f);
+                // Keep house strictly upright, with +Z facing center (0, 2.7, 0)
+                Vector3 lookDir = new Vector3(0f, 2.7f, 0f) - house.transform.position;
+                house.transform.rotation = Quaternion.LookRotation(lookDir);
                 house.GetComponent<Renderer>().sharedMaterial = wallMat;
 
                 // Stone base plinth
@@ -590,8 +874,8 @@ namespace Jois.Editor
                 GameObject door = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 door.name = "Door";
                 door.transform.SetParent(house.transform, false);
-                door.transform.localPosition = new Vector3(0f, -0.20f, 0.505f);
-                door.transform.localScale = new Vector3(0.28f, 0.54f, 0.04f);
+                door.transform.localPosition = new Vector3(0f, -0.22f, 0.505f);
+                door.transform.localScale = new Vector3(0.26f, 0.52f, 0.04f);
                 door.GetComponent<Renderer>().sharedMaterial = doorMat;
                 Object.DestroyImmediate(door.GetComponent<Collider>());
 
@@ -600,7 +884,7 @@ namespace Jois.Editor
                 step.name = "PorchStep";
                 step.transform.SetParent(house.transform, false);
                 step.transform.localPosition = new Vector3(0f, -0.46f, 0.57f);
-                step.transform.localScale = new Vector3(0.38f, 0.08f, 0.18f);
+                step.transform.localScale = new Vector3(0.36f, 0.08f, 0.18f);
                 step.GetComponent<Renderer>().sharedMaterial = plinthMat;
                 Object.DestroyImmediate(step.GetComponent<Collider>());
 
@@ -642,22 +926,23 @@ namespace Jois.Editor
                 // Entrance Trigger (in front of the door on +Z)
                 GameObject triggerObj = new GameObject("EntranceTrigger");
                 triggerObj.transform.SetParent(house.transform, false);
-                triggerObj.transform.localPosition = new Vector3(0f, -0.2f, 0.78f);
-                triggerObj.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
+                triggerObj.transform.localPosition = new Vector3(0f, -0.25f, 0.76f);
+                triggerObj.transform.localScale = new Vector3(0.75f, 0.75f, 0.75f);
 
                 var boxCol = triggerObj.AddComponent<BoxCollider>();
                 boxCol.isTrigger = true;
-                boxCol.size = new Vector3(1.2f, 1.2f, 1.0f);
+                boxCol.size = new Vector3(1.1f, 1.1f, 0.9f);
 
                 var trigger = triggerObj.AddComponent<HouseTrigger>();
 
-                // Active Beacon (Sleek floating diamond marker above roof)
+                // Active Beacon (Animated floating diamond marker above roof)
                 GameObject beacon = new GameObject("ActiveBeacon");
                 beacon.transform.SetParent(house.transform, false);
-                beacon.transform.localPosition = new Vector3(0f, 1.38f, 0f);
-                beacon.transform.localScale = new Vector3(0.16f, 0.26f, 0.16f);
+                beacon.transform.localPosition = new Vector3(0f, 1.32f, 0f);
+                beacon.transform.localScale = new Vector3(0.14f, 0.22f, 0.14f);
                 beacon.AddComponent<MeshFilter>().sharedMesh = diamondMesh;
                 beacon.AddComponent<MeshRenderer>().sharedMaterial = beaconMat;
+                beacon.AddComponent<BeaconAnimator>();
                 beacon.SetActive(levelNum == 1);
 
                 // Lock Visual (Red lock indicator on the front door)
@@ -665,7 +950,7 @@ namespace Jois.Editor
                 lockVis.name = "LockVisual";
                 lockVis.transform.SetParent(house.transform, false);
                 lockVis.transform.localPosition = new Vector3(0f, -0.18f, 0.54f);
-                lockVis.transform.localScale = new Vector3(0.16f, 0.18f, 0.06f);
+                lockVis.transform.localScale = new Vector3(0.15f, 0.17f, 0.06f);
                 lockVis.GetComponent<Renderer>().sharedMaterial = lockMat;
                 Object.DestroyImmediate(lockVis.GetComponent<Collider>());
                 lockVis.SetActive(levelNum > 1);
@@ -677,48 +962,130 @@ namespace Jois.Editor
                 so.FindProperty("activeBeacon").objectReferenceValue = beacon;
                 so.FindProperty("lockVisual").objectReferenceValue = lockVis;
 
-                // Try to auto-link LessonData asset if already created
                 string assetPath = $"Assets/Data/Lessons/LessonData_Level{levelNum}.asset";
                 var lessonAsset = AssetDatabase.LoadAssetAtPath<LessonData>(assetPath);
                 if (lessonAsset != null)
                 {
                     so.FindProperty("lessonData").objectReferenceValue = lessonAsset;
                 }
-
                 so.ApplyModifiedProperties();
 
-                // Add a cozy tree between houses (for i < 9)
+                // Pathway from Central Plaza to House Porch
+                Vector3 pathStart = Vector3.zero;
+                Vector3 porchWorld = new Vector3(x, 0f, z) + house.transform.forward * 4.2f;
+                Vector3 pathMid = (pathStart + porchWorld) * 0.5f;
+                float pathLen = Vector3.Distance(pathStart, porchWorld);
+
+                GameObject path = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                path.name = $"Path_Level_{levelNum}";
+                path.transform.SetParent(envParent.transform, false);
+                path.transform.position = new Vector3(pathMid.x, 0.012f, pathMid.z);
+                path.transform.rotation = Quaternion.LookRotation(porchWorld - pathStart);
+                path.transform.localScale = new Vector3(2.2f, 0.025f, pathLen);
+                path.GetComponent<Renderer>().sharedMaterial = pathMat;
+                Object.DestroyImmediate(path.GetComponent<Collider>());
+
+                // Cozy lamppost near alternate paths
+                if (i % 2 == 0)
+                {
+                    Vector3 sideOffset = Vector3.Cross(Vector3.up, (porchWorld - pathStart).normalized) * 2.2f;
+                    Vector3 lampPos = Vector3.Lerp(pathStart, porchWorld, 0.65f) + sideOffset;
+
+                    GameObject lamp = new GameObject($"LampPost_{levelNum}");
+                    lamp.transform.SetParent(envParent.transform, false);
+                    lamp.transform.position = lampPos;
+
+                    GameObject pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    pole.transform.SetParent(lamp.transform, false);
+                    pole.transform.localPosition = new Vector3(0f, 1.8f, 0f);
+                    pole.transform.localScale = new Vector3(0.16f, 1.8f, 0.16f);
+                    pole.GetComponent<Renderer>().sharedMaterial = lampPostMat;
+
+                    GameObject lantern = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    lantern.transform.SetParent(lamp.transform, false);
+                    lantern.transform.localPosition = new Vector3(0f, 3.7f, 0f);
+                    lantern.transform.localScale = new Vector3(0.45f, 0.5f, 0.45f);
+                    lantern.GetComponent<Renderer>().sharedMaterial = windowMat;
+                    Object.DestroyImmediate(lantern.GetComponent<Collider>());
+                }
+
+                // Alternating trees between houses
                 if (i < 9)
                 {
                     float treeAngle = ((i + 0.5f) - 4.5f) * 16f * Mathf.Deg2Rad;
-                    float treeRadius = 35f;
+                    float treeRadius = 47f;
                     float tx = Mathf.Sin(treeAngle) * treeRadius;
-                    float tz = Mathf.Cos(treeAngle) * treeRadius - 15f;
+                    float tz = Mathf.Cos(treeAngle) * treeRadius - 14f;
 
-                    GameObject tree = new GameObject($"Tree_{i + 1}");
-                    tree.transform.SetParent(villageParent.transform, false);
-                    tree.transform.position = new Vector3(tx, 0f, tz);
-
-                    GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    trunk.name = "Trunk";
-                    trunk.transform.SetParent(tree.transform, false);
-                    trunk.transform.localPosition = new Vector3(0f, 1.1f, 0f);
-                    trunk.transform.localScale = new Vector3(0.45f, 1.1f, 0.45f);
-                    trunk.GetComponent<Renderer>().sharedMaterial = trunkMat;
-
-                    GameObject crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    crown.name = "Crown";
-                    crown.transform.SetParent(tree.transform, false);
-                    crown.transform.localPosition = new Vector3(0f, 2.8f, 0f);
-                    crown.transform.localScale = new Vector3(2.4f, 2.6f, 2.4f);
-                    crown.GetComponent<Renderer>().sharedMaterial = leavesMat;
-                    Object.DestroyImmediate(crown.GetComponent<Collider>());
+                    if (i % 2 == 0)
+                        SpawnPineTree(envParent.transform, new Vector3(tx, 0f, tz), 1.3f, coneMesh, trunkMat, pineMat);
+                    else
+                        SpawnLeafyTree(envParent.transform, new Vector3(tx, 0f, tz), 1.25f, trunkMat, leavesMat);
                 }
+            }
+
+            // Outer forest & nature ring (trees, bushes, rocks)
+            for (int t = 0; t < 24; t++)
+            {
+                float a = (t / 24f) * Mathf.PI * 2f;
+                float r = (t % 2 == 0) ? 58f : 65f;
+                Vector3 pos = new Vector3(Mathf.Sin(a) * r, 0f, Mathf.Cos(a) * r - 10f);
+
+                if (t % 3 == 0)
+                    SpawnLeafyTree(envParent.transform, pos, 1.4f + (t % 3) * 0.25f, trunkMat, leavesMat);
+                else
+                    SpawnPineTree(envParent.transform, pos, 1.45f + (t % 2) * 0.35f, coneMesh, trunkMat, pineMat);
+
+                if (t % 2 == 1)
+                {
+                    GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    rock.name = $"Boulder_{t}";
+                    rock.transform.SetParent(envParent.transform, false);
+                    rock.transform.position = pos + new Vector3(2.8f, 0.45f, 1.6f);
+                    rock.transform.localScale = new Vector3(2.2f, 1.3f, 1.9f);
+                    rock.GetComponent<Renderer>().sharedMaterial = rockMat;
+                }
+            }
+
+            // Bushes around the inner meadow
+            for (int b = 0; b < 14; b++)
+            {
+                float ba = (b / 14f) * Mathf.PI * 2f + 0.2f;
+                float br = 22f + (b % 3) * 6f;
+                // Keep south side open too
+                Vector3 bPos = new Vector3(Mathf.Sin(ba) * br, 0.45f, Mathf.Cos(ba) * br - 8f);
+                if (Vector3.Distance(bPos, Vector3.zero) < 11f) continue;
+
+                GameObject bush = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                bush.name = $"Bush_{b}";
+                bush.transform.SetParent(envParent.transform, false);
+                bush.transform.position = bPos;
+                bush.transform.localScale = new Vector3(1.6f, 1.1f, 1.6f);
+                bush.GetComponent<Renderer>().sharedMaterial = leavesMat;
+                Object.DestroyImmediate(bush.GetComponent<Collider>());
+            }
+
+            // Scenic Rolling Green Hills around horizon
+            for (int h = 0; h < 18; h++)
+            {
+                float ha = (h / 18f) * Mathf.PI * 2f;
+                float hr = 92f + (h % 3) * 8f;
+                Vector3 hPos = new Vector3(Mathf.Sin(ha) * hr, -2f, Mathf.Cos(ha) * hr - 10f);
+
+                GameObject hill = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                hill.name = $"HorizonHill_{h}";
+                hill.transform.SetParent(envParent.transform, false);
+                hill.transform.position = hPos;
+                float w = 36f + (h % 3) * 10f;
+                float height = 14f + (h % 4) * 5f;
+                hill.transform.localScale = new Vector3(w, height, w);
+                hill.GetComponent<Renderer>().sharedMaterial = hillMat;
+                Object.DestroyImmediate(hill.GetComponent<Collider>());
             }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[Jois] Деревня из 10 уютных домиков с двускатными крышами, окнами, табличками и деревьями создана!");
+            Debug.Log("[Jois] Деревня обновлена: крупные домики, тропинки, фонари, лес, холмы и голубое небо с туманом!");
         }
 
         [MenuItem("Tools/Jois/3. Сгенерировать все 10 ассетов уроков C++ (ScriptableObjects)", false, 3)]

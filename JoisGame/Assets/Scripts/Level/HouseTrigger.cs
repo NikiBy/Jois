@@ -75,11 +75,12 @@ namespace Jois.Level
         {
             bool unlocked = IsUnlocked();
             int currentTarget = ProgressionManager.Instance != null ? ProgressionManager.Instance.CurrentUnlockedLevel : 1;
+            bool courseDone = ProgressionManager.Instance != null && ProgressionManager.Instance.IsCourseCompleted;
 
             if (activeBeacon != null)
             {
                 // Active beacon shines if this is the exact current lesson to solve
-                activeBeacon.SetActive(unlocked && LessonNumber == currentTarget);
+                activeBeacon.SetActive(unlocked && !courseDone && LessonNumber == currentTarget);
             }
 
             if (lockVisual != null)

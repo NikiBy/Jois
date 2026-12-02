@@ -1,4 +1,5 @@
 using UnityEngine;
+using Jois.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -64,6 +65,8 @@ namespace Jois.Player
 
         private void HandleInput()
         {
+            if (LessonUI.Instance != null && LessonUI.Instance.IsWindowOpen) return;
+
             Vector2 mouseDelta = GetMouseDelta();
 
             yaw += mouseDelta.x * mouseSensitivity;
