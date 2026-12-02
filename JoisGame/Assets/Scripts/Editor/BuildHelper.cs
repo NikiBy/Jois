@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.IO;
+using TMPro;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
@@ -40,6 +41,8 @@ namespace Jois.Editor
         public static void BuildWindows()
         {
             EditorSceneManager.SaveOpenScenes();
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64);
+            QualitySettings.SetQualityLevel(1, true); // PC quality
             ApplyCommonPlayerSettings();
 
             string buildDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Builds/Windows"));
@@ -71,6 +74,8 @@ namespace Jois.Editor
         public static void BuildWebGL()
         {
             EditorSceneManager.SaveOpenScenes();
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL, BuildTarget.WebGL);
+            QualitySettings.SetQualityLevel(0, true); // Mobile/WebGL Forward quality
             ApplyCommonPlayerSettings();
 
             string buildDir = Path.GetFullPath(Path.Combine(Application.dataPath, "../Builds/WebGL"));
@@ -93,6 +98,21 @@ namespace Jois.Editor
             else
             {
                 Debug.LogError($"[Jois Build] Ошибка сборки WebGL: {report.summary.result}");
+            }
+        }
+
+        [MenuItem("Tools/Jois/6. Сбросить кэш шрифта TMPro (если исказились буквы)", false, 30)]
+        public static void ResetFallbackFontAtlas()
+        {
+            string fontPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset";
+            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontPath);
+            if (font != null)
+            {
+                font.ClearFontAssetData(true);
+                EditorUtility.SetDirty(font);
+                AssetDatabase.SaveAssets();
+                TMPro_EventManager.ON_FONT_PROPERTY_CHANGED(true, font);
+                Debug.Log("[Jois] Кэш кириллического шрифта TMPro успешно сброшен!");
             }
         }
     }
