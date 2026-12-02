@@ -11,6 +11,16 @@ namespace Jois.Editor
 {
     public static class SceneSetupHelper
     {
+        [MenuItem("Tools/Jois/0. Настроить ВСЁ сразу (UI + Деревня + Уроки)", false, 0)]
+        [MenuItem("Window/Jois/0. Настроить ВСЁ сразу (UI + Деревня + Уроки)", false, 0)]
+        public static void SetupEverything()
+        {
+            GenerateAllLessonAssets();
+            CreateLessonUI();
+            CreateVillageOfHouses();
+            Debug.Log("[Jois] Полная настройка проекта завершена (Уроки + UI + Деревня)!");
+        }
+
         [MenuItem("Tools/Jois/1. Создать или обновить Canvas (UI Урока + HUD)", false, 1)]
         [MenuItem("Window/Jois/1. Создать или обновить Canvas (UI Урока + HUD)", false, 1)]
         public static void CreateLessonUI()
@@ -530,10 +540,17 @@ namespace Jois.Editor
         private static Mesh GetOrCreateGableRoofMesh(string assetPath)
         {
             Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
-            if (mesh != null) return mesh;
+            bool isNew = mesh == null;
+            if (isNew)
+            {
+                mesh = new Mesh { name = "GableRoof" };
+            }
+            else
+            {
+                mesh.Clear();
+            }
 
-            mesh = new Mesh { name = "GableRoof" };
-            // Front-gabled pitched roof with slight overhang (ridge along Z)
+            // Front-gabled pitched roof with overhang (ridge along Z)
             Vector3 fl = new Vector3(-0.58f, 0f, 0.58f);
             Vector3 fr = new Vector3(0.58f, 0f, 0.58f);
             Vector3 bl = new Vector3(-0.58f, 0f, -0.58f);
@@ -541,19 +558,19 @@ namespace Jois.Editor
             Vector3 ft = new Vector3(0f, 0.55f, 0.58f);
             Vector3 bt = new Vector3(0f, 0.55f, -0.58f);
 
-            // Flat-shaded vertices per face so normals are crisp
+            // Outward-facing clockwise winding in Unity left-handed coordinates
             Vector3[] verts = new Vector3[]
             {
                 // Front gable (+Z)
-                fl, ft, fr,
+                fr, ft, fl,
                 // Back gable (-Z)
-                br, bt, bl,
-                // Left slope (-X)
-                bl, bt, ft, fl,
-                // Right slope (+X)
-                fr, ft, bt, br,
-                // Bottom
-                bl, fl, fr, br
+                bl, bt, br,
+                // Left slope (-X, +Y)
+                fl, ft, bt, bl,
+                // Right slope (+X, +Y)
+                br, bt, ft, fr,
+                // Bottom (-Y)
+                bl, br, fr, fl
             };
 
             int[] tris = new int[]
@@ -575,16 +592,24 @@ namespace Jois.Editor
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
 
-            AssetDatabase.CreateAsset(mesh, assetPath);
+            if (isNew) AssetDatabase.CreateAsset(mesh, assetPath);
+            else EditorUtility.SetDirty(mesh);
             return mesh;
         }
 
         private static Mesh GetOrCreateDiamondMesh(string assetPath)
         {
             Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
-            if (mesh != null) return mesh;
+            bool isNew = mesh == null;
+            if (isNew)
+            {
+                mesh = new Mesh { name = "DiamondBeacon" };
+            }
+            else
+            {
+                mesh.Clear();
+            }
 
-            mesh = new Mesh { name = "DiamondBeacon" };
             Vector3 top = new Vector3(0f, 1f, 0f);
             Vector3 bot = new Vector3(0f, -1f, 0f);
             Vector3 p0 = new Vector3(0f, 0f, 1f);
@@ -592,16 +617,17 @@ namespace Jois.Editor
             Vector3 p2 = new Vector3(0f, 0f, -1f);
             Vector3 p3 = new Vector3(-1f, 0f, 0f);
 
+            // Outward-facing clockwise winding
             Vector3[] verts = new Vector3[]
             {
-                top, p1, p0,
-                top, p2, p1,
-                top, p3, p2,
-                top, p0, p3,
-                bot, p0, p1,
-                bot, p1, p2,
-                bot, p2, p3,
-                bot, p3, p0
+                top, p0, p1,
+                top, p1, p2,
+                top, p2, p3,
+                top, p3, p0,
+                bot, p1, p0,
+                bot, p2, p1,
+                bot, p3, p2,
+                bot, p0, p3
             };
 
             int[] tris = new int[24];
@@ -612,16 +638,24 @@ namespace Jois.Editor
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
 
-            AssetDatabase.CreateAsset(mesh, assetPath);
+            if (isNew) AssetDatabase.CreateAsset(mesh, assetPath);
+            else EditorUtility.SetDirty(mesh);
             return mesh;
         }
 
         private static Mesh GetOrCreateConeMesh(string assetPath)
         {
             Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
-            if (mesh != null) return mesh;
+            bool isNew = mesh == null;
+            if (isNew)
+            {
+                mesh = new Mesh { name = "PineCone" };
+            }
+            else
+            {
+                mesh.Clear();
+            }
 
-            mesh = new Mesh { name = "PineCone" };
             int segments = 10;
             Vector3 apex = new Vector3(0f, 1f, 0f);
             Vector3 baseCenter = Vector3.zero;
@@ -638,16 +672,16 @@ namespace Jois.Editor
 
                 // Side triangle (outward normal)
                 int idx = verts.Count;
-                verts.Add(p1);
-                verts.Add(apex);
                 verts.Add(p0);
+                verts.Add(apex);
+                verts.Add(p1);
                 tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
 
-                // Bottom triangle
+                // Bottom triangle (downward normal)
                 int bIdx = verts.Count;
                 verts.Add(baseCenter);
-                verts.Add(p0);
                 verts.Add(p1);
+                verts.Add(p0);
                 tris.Add(bIdx); tris.Add(bIdx + 1); tris.Add(bIdx + 2);
             }
 
@@ -656,7 +690,8 @@ namespace Jois.Editor
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
 
-            AssetDatabase.CreateAsset(mesh, assetPath);
+            if (isNew) AssetDatabase.CreateAsset(mesh, assetPath);
+            else EditorUtility.SetDirty(mesh);
             return mesh;
         }
 
@@ -740,6 +775,55 @@ namespace Jois.Editor
             }
         }
 
+        private static void AddFramedWindow(Transform house, string name, Vector3 localPos, Quaternion localRot, Material frameMat, Material glassMat, Material sillMat)
+        {
+            GameObject winRoot = new GameObject(name);
+            winRoot.transform.SetParent(house, false);
+            winRoot.transform.localPosition = localPos;
+            winRoot.transform.localRotation = localRot;
+
+            // Outer frame
+            GameObject frame = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            frame.name = "Frame";
+            frame.transform.SetParent(winRoot.transform, false);
+            frame.transform.localScale = new Vector3(0.20f, 0.24f, 0.03f);
+            frame.GetComponent<Renderer>().sharedMaterial = frameMat;
+            Object.DestroyImmediate(frame.GetComponent<Collider>());
+
+            // Glowing glass pane slightly proud of frame
+            GameObject glass = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            glass.name = "Glass";
+            glass.transform.SetParent(winRoot.transform, false);
+            glass.transform.localPosition = new Vector3(0f, 0f, 0.008f);
+            glass.transform.localScale = new Vector3(0.16f, 0.20f, 0.022f);
+            glass.GetComponent<Renderer>().sharedMaterial = glassMat;
+            Object.DestroyImmediate(glass.GetComponent<Collider>());
+
+            // Cross mullions
+            GameObject barV = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            barV.transform.SetParent(winRoot.transform, false);
+            barV.transform.localPosition = new Vector3(0f, 0f, 0.015f);
+            barV.transform.localScale = new Vector3(0.016f, 0.20f, 0.015f);
+            barV.GetComponent<Renderer>().sharedMaterial = frameMat;
+            Object.DestroyImmediate(barV.GetComponent<Collider>());
+
+            GameObject barH = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            barH.transform.SetParent(winRoot.transform, false);
+            barH.transform.localPosition = new Vector3(0f, 0f, 0.015f);
+            barH.transform.localScale = new Vector3(0.16f, 0.016f, 0.015f);
+            barH.GetComponent<Renderer>().sharedMaterial = frameMat;
+            Object.DestroyImmediate(barH.GetComponent<Collider>());
+
+            // Windowsill
+            GameObject sill = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            sill.name = "Sill";
+            sill.transform.SetParent(winRoot.transform, false);
+            sill.transform.localPosition = new Vector3(0f, -0.125f, 0.02f);
+            sill.transform.localScale = new Vector3(0.23f, 0.025f, 0.05f);
+            sill.GetComponent<Renderer>().sharedMaterial = sillMat;
+            Object.DestroyImmediate(sill.GetComponent<Collider>());
+        }
+
         [MenuItem("Tools/Jois/2. Создать деревню из 10 домиков (Village Setup)", false, 2)]
         [MenuItem("Window/Jois/2. Создать деревню из 10 домиков (Village Setup)", false, 2)]
         public static void CreateVillageOfHouses()
@@ -804,6 +888,10 @@ namespace Jois.Editor
             Material beaconMat = GetOrCreateMaterial("Assets/Data/Village/BeaconMat.mat", new Color(0.2f, 0.95f, 0.45f), true);
             Material lockMat = GetOrCreateMaterial("Assets/Data/Village/LockMat.mat", new Color(0.92f, 0.22f, 0.22f), true);
             Material trunkMat = GetOrCreateMaterial("Assets/Data/Village/TrunkMat.mat", new Color(0.38f, 0.25f, 0.14f));
+            Material timberMat = GetOrCreateMaterial("Assets/Data/Village/TimberMat.mat", new Color(0.26f, 0.17f, 0.10f));
+            Material brickMat = GetOrCreateMaterial("Assets/Data/Village/BrickMat.mat", new Color(0.62f, 0.28f, 0.22f));
+            Material goldMat = GetOrCreateMaterial("Assets/Data/Village/GoldMat.mat", new Color(0.92f, 0.76f, 0.24f));
+            Material flowerMat = GetOrCreateMaterial("Assets/Data/Village/FlowerMat.mat", new Color(0.95f, 0.42f, 0.52f));
             Material leavesMat = GetOrCreateMaterial("Assets/Data/Village/LeavesMat.mat", new Color(0.20f, 0.48f, 0.20f));
             Material pineMat = GetOrCreateMaterial("Assets/Data/Village/PineMat.mat", new Color(0.12f, 0.36f, 0.18f));
             Material hillMat = GetOrCreateMaterial("Assets/Data/Village/HillMat.mat", new Color(0.22f, 0.44f, 0.22f));
@@ -859,60 +947,168 @@ namespace Jois.Editor
                 plinth.name = "Plinth";
                 plinth.transform.SetParent(house.transform, false);
                 plinth.transform.localPosition = new Vector3(0f, -0.45f, 0f);
-                plinth.transform.localScale = new Vector3(1.05f, 0.12f, 1.05f);
+                plinth.transform.localScale = new Vector3(1.06f, 0.12f, 1.06f);
                 plinth.GetComponent<Renderer>().sharedMaterial = plinthMat;
                 Object.DestroyImmediate(plinth.GetComponent<Collider>());
 
-                // Pitched Gable Roof
+                // 4 Corner Timber Beams (breaks up box silhouette!)
+                for (int cx = -1; cx <= 1; cx += 2)
+                {
+                    for (int cz = -1; cz <= 1; cz += 2)
+                    {
+                        GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        beam.name = $"CornerBeam_{cx}_{cz}";
+                        beam.transform.SetParent(house.transform, false);
+                        beam.transform.localPosition = new Vector3(cx * 0.495f, 0.0f, cz * 0.495f);
+                        beam.transform.localScale = new Vector3(0.07f, 1.01f, 0.07f);
+                        beam.GetComponent<Renderer>().sharedMaterial = timberMat;
+                        Object.DestroyImmediate(beam.GetComponent<Collider>());
+                    }
+                }
+
+                // Upper timber eave trim under roof
+                GameObject eaveTrim = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                eaveTrim.name = "EaveTrim";
+                eaveTrim.transform.SetParent(house.transform, false);
+                eaveTrim.transform.localPosition = new Vector3(0f, 0.48f, 0f);
+                eaveTrim.transform.localScale = new Vector3(1.05f, 0.055f, 1.05f);
+                eaveTrim.GetComponent<Renderer>().sharedMaterial = timberMat;
+                Object.DestroyImmediate(eaveTrim.GetComponent<Collider>());
+
+                // Pitched Gable Roof (fixed outward normals)
                 GameObject roof = new GameObject("Roof");
                 roof.transform.SetParent(house.transform, false);
                 roof.transform.localPosition = new Vector3(0f, 0.5f, 0f);
                 roof.AddComponent<MeshFilter>().sharedMesh = roofMesh;
                 roof.AddComponent<MeshRenderer>().sharedMaterial = GetOrCreateMaterial($"Assets/Data/Village/RoofMat_{levelNum}.mat", roofColors[i]);
 
-                // Door (+Z front face)
+                // Roof Ridge Cap
+                GameObject ridge = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ridge.name = "RoofRidge";
+                ridge.transform.SetParent(house.transform, false);
+                ridge.transform.localPosition = new Vector3(0f, 1.04f, 0f);
+                ridge.transform.localScale = new Vector3(0.06f, 0.06f, 1.18f);
+                ridge.GetComponent<Renderer>().sharedMaterial = timberMat;
+                Object.DestroyImmediate(ridge.GetComponent<Collider>());
+
+                // Brick Chimney on roof
+                GameObject chimney = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                chimney.name = "Chimney";
+                chimney.transform.SetParent(house.transform, false);
+                chimney.transform.localPosition = new Vector3(0.28f, 0.88f, -0.18f);
+                chimney.transform.localScale = new Vector3(0.14f, 0.34f, 0.14f);
+                chimney.GetComponent<Renderer>().sharedMaterial = brickMat;
+                Object.DestroyImmediate(chimney.GetComponent<Collider>());
+
+                GameObject chimneyCap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                chimneyCap.name = "ChimneyCap";
+                chimneyCap.transform.SetParent(chimney.transform, false);
+                chimneyCap.transform.localPosition = new Vector3(0f, 0.54f, 0f);
+                chimneyCap.transform.localScale = new Vector3(1.22f, 0.14f, 1.22f);
+                chimneyCap.GetComponent<Renderer>().sharedMaterial = plinthMat;
+                Object.DestroyImmediate(chimneyCap.GetComponent<Collider>());
+
+                // Door Frame + Door + Handle (+Z front face)
+                GameObject doorFrame = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                doorFrame.name = "DoorFrame";
+                doorFrame.transform.SetParent(house.transform, false);
+                doorFrame.transform.localPosition = new Vector3(0f, -0.21f, 0.502f);
+                doorFrame.transform.localScale = new Vector3(0.30f, 0.55f, 0.03f);
+                doorFrame.GetComponent<Renderer>().sharedMaterial = timberMat;
+                Object.DestroyImmediate(doorFrame.GetComponent<Collider>());
+
                 GameObject door = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 door.name = "Door";
                 door.transform.SetParent(house.transform, false);
-                door.transform.localPosition = new Vector3(0f, -0.22f, 0.505f);
-                door.transform.localScale = new Vector3(0.26f, 0.52f, 0.04f);
+                door.transform.localPosition = new Vector3(0f, -0.22f, 0.510f);
+                door.transform.localScale = new Vector3(0.24f, 0.51f, 0.035f);
                 door.GetComponent<Renderer>().sharedMaterial = doorMat;
                 Object.DestroyImmediate(door.GetComponent<Collider>());
 
-                // Porch step
+                GameObject handle = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                handle.name = "DoorHandle";
+                handle.transform.SetParent(house.transform, false);
+                handle.transform.localPosition = new Vector3(0.08f, -0.23f, 0.532f);
+                handle.transform.localScale = new Vector3(0.025f, 0.025f, 0.025f);
+                handle.GetComponent<Renderer>().sharedMaterial = goldMat;
+                Object.DestroyImmediate(handle.GetComponent<Collider>());
+
+                // Porch step & Porch Canopy with 2 pillars
                 GameObject step = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 step.name = "PorchStep";
                 step.transform.SetParent(house.transform, false);
-                step.transform.localPosition = new Vector3(0f, -0.46f, 0.57f);
-                step.transform.localScale = new Vector3(0.36f, 0.08f, 0.18f);
+                step.transform.localPosition = new Vector3(0f, -0.46f, 0.58f);
+                step.transform.localScale = new Vector3(0.40f, 0.08f, 0.20f);
                 step.GetComponent<Renderer>().sharedMaterial = plinthMat;
                 Object.DestroyImmediate(step.GetComponent<Collider>());
 
-                // Two cozy front windows
+                GameObject canopy = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                canopy.name = "PorchCanopy";
+                canopy.transform.SetParent(house.transform, false);
+                canopy.transform.localPosition = new Vector3(0f, 0.11f, 0.59f);
+                canopy.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+                canopy.transform.localScale = new Vector3(0.38f, 0.035f, 0.22f);
+                canopy.GetComponent<Renderer>().sharedMaterial = timberMat;
+                Object.DestroyImmediate(canopy.GetComponent<Collider>());
+
+                for (int px = -1; px <= 1; px += 2)
+                {
+                    GameObject post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    post.name = "PorchPost";
+                    post.transform.SetParent(house.transform, false);
+                    post.transform.localPosition = new Vector3(px * 0.16f, -0.17f, 0.65f);
+                    post.transform.localScale = new Vector3(0.028f, 0.27f, 0.028f);
+                    post.GetComponent<Renderer>().sharedMaterial = timberMat;
+                    Object.DestroyImmediate(post.GetComponent<Collider>());
+                }
+
+                // Detailed Front Windows + Flower Boxes
                 for (int w = -1; w <= 1; w += 2)
                 {
-                    GameObject win = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    win.name = w < 0 ? "Window_Left" : "Window_Right";
-                    win.transform.SetParent(house.transform, false);
-                    win.transform.localPosition = new Vector3(w * 0.30f, 0.04f, 0.505f);
-                    win.transform.localScale = new Vector3(0.18f, 0.22f, 0.03f);
-                    win.GetComponent<Renderer>().sharedMaterial = windowMat;
-                    Object.DestroyImmediate(win.GetComponent<Collider>());
+                    AddFramedWindow(house.transform, w < 0 ? "Window_Front_L" : "Window_Front_R",
+                        new Vector3(w * 0.31f, 0.04f, 0.505f), Quaternion.identity, timberMat, windowMat, plinthMat);
+
+                    // Flower box below window
+                    GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    box.name = "FlowerBox";
+                    box.transform.SetParent(house.transform, false);
+                    box.transform.localPosition = new Vector3(w * 0.31f, -0.14f, 0.535f);
+                    box.transform.localScale = new Vector3(0.20f, 0.06f, 0.065f);
+                    box.GetComponent<Renderer>().sharedMaterial = doorMat;
+                    Object.DestroyImmediate(box.GetComponent<Collider>());
+
+                    GameObject greenery = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    greenery.name = "Flowers";
+                    greenery.transform.SetParent(house.transform, false);
+                    greenery.transform.localPosition = new Vector3(w * 0.31f, -0.095f, 0.535f);
+                    greenery.transform.localScale = new Vector3(0.18f, 0.065f, 0.06f);
+                    greenery.GetComponent<Renderer>().sharedMaterial = (w < 0) ? leavesMat : flowerMat;
+                    Object.DestroyImmediate(greenery.GetComponent<Collider>());
+                }
+
+                // Side Windows (Left & Right walls so houses look alive from every angle!)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Quaternion sideRot = Quaternion.Euler(0f, side < 0 ? 90f : -90f, 0f);
+                    AddFramedWindow(house.transform, $"Window_Side_{side}_1",
+                        new Vector3(side * 0.505f, 0.04f, 0.20f), sideRot, timberMat, windowMat, plinthMat);
+                    AddFramedWindow(house.transform, $"Window_Side_{side}_2",
+                        new Vector3(side * 0.505f, 0.04f, -0.20f), sideRot, timberMat, windowMat, plinthMat);
                 }
 
                 // Signboard background plaque above door
                 GameObject signBg = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 signBg.name = "SignBoard";
                 signBg.transform.SetParent(house.transform, false);
-                signBg.transform.localPosition = new Vector3(0f, 0.27f, 0.515f);
-                signBg.transform.localScale = new Vector3(0.46f, 0.16f, 0.04f);
+                signBg.transform.localPosition = new Vector3(0f, 0.30f, 0.52f);
+                signBg.transform.localScale = new Vector3(0.46f, 0.16f, 0.045f);
                 signBg.GetComponent<Renderer>().sharedMaterial = signBoardMat;
                 Object.DestroyImmediate(signBg.GetComponent<Collider>());
 
                 // 3D Level Sign text in front of plaque
                 GameObject signObj = new GameObject("LevelSign");
                 signObj.transform.SetParent(house.transform, false);
-                signObj.transform.localPosition = new Vector3(0f, 0.27f, 0.542f);
+                signObj.transform.localPosition = new Vector3(0f, 0.30f, 0.548f);
                 signObj.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 signObj.transform.localScale = new Vector3(0.24f, 0.31f, 0.24f);
                 var signTmp = signObj.AddComponent<TextMeshPro>();
@@ -949,7 +1145,7 @@ namespace Jois.Editor
                 GameObject lockVis = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 lockVis.name = "LockVisual";
                 lockVis.transform.SetParent(house.transform, false);
-                lockVis.transform.localPosition = new Vector3(0f, -0.18f, 0.54f);
+                lockVis.transform.localPosition = new Vector3(0f, -0.18f, 0.545f);
                 lockVis.transform.localScale = new Vector3(0.15f, 0.17f, 0.06f);
                 lockVis.GetComponent<Renderer>().sharedMaterial = lockMat;
                 Object.DestroyImmediate(lockVis.GetComponent<Collider>());
@@ -988,7 +1184,7 @@ namespace Jois.Editor
                 // Cozy lamppost near alternate paths
                 if (i % 2 == 0)
                 {
-                    Vector3 sideOffset = Vector3.Cross(Vector3.up, (porchWorld - pathStart).normalized) * 2.2f;
+                    Vector3 sideOffset = Vector3.Cross(Vector3.up, (porchWorld - pathStart).normalized) * 2.8f;
                     Vector3 lampPos = Vector3.Lerp(pathStart, porchWorld, 0.65f) + sideOffset;
 
                     GameObject lamp = new GameObject($"LampPost_{levelNum}");

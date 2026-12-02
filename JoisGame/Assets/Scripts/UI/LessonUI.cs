@@ -71,7 +71,7 @@ namespace Jois.UI
                 closeButton.onClick.RemoveAllListeners();
                 closeButton.onClick.AddListener(() =>
                 {
-                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    AudioManager.EnsureInstance().PlayClick();
                     CloseLesson();
                 });
             }
@@ -87,7 +87,7 @@ namespace Jois.UI
                 victoryContinueButton.onClick.RemoveAllListeners();
                 victoryContinueButton.onClick.AddListener(() =>
                 {
-                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    AudioManager.EnsureInstance().PlayClick();
                     CloseVictory();
                 });
             }
@@ -97,7 +97,7 @@ namespace Jois.UI
                 victoryRestartButton.onClick.RemoveAllListeners();
                 victoryRestartButton.onClick.AddListener(() =>
                 {
-                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    AudioManager.EnsureInstance().PlayClick();
                     if (ProgressionManager.Instance != null) ProgressionManager.Instance.ResetProgress();
                     CloseVictory();
                     ShowPrompt("Прогресс сброшен! Начните заново с Урока 1.");
@@ -109,7 +109,7 @@ namespace Jois.UI
                 hudResetButton.onClick.RemoveAllListeners();
                 hudResetButton.onClick.AddListener(() =>
                 {
-                    if (AudioManager.Instance != null) AudioManager.Instance.PlayClick();
+                    AudioManager.EnsureInstance().PlayClick();
                     if (ProgressionManager.Instance != null) ProgressionManager.Instance.ResetProgress();
                     ShowPrompt("Прогресс сброшен до Урока 1.");
                 });
@@ -229,6 +229,7 @@ namespace Jois.UI
             HidePrompt();
             FindPlayerReferences();
             FixEventSystemModule();
+            AudioManager.EnsureInstance().PlayClick();
 
             if (windowPanel != null) windowPanel.SetActive(true);
 
@@ -266,6 +267,7 @@ namespace Jois.UI
             HidePrompt();
             FindPlayerReferences();
             FixEventSystemModule();
+            AudioManager.EnsureInstance().PlayClick();
 
             if (windowPanel != null) windowPanel.SetActive(true);
             if (playerController != null) playerController.CanMove = false;
@@ -312,7 +314,7 @@ namespace Jois.UI
             if (selectedIndex == data.CorrectQuizIndex)
             {
                 if (img != null) img.color = new Color(0.18f, 0.65f, 0.28f, 1f); // Green
-                if (AudioManager.Instance != null) AudioManager.Instance.PlaySuccess();
+                AudioManager.EnsureInstance().PlaySuccess();
                 ShowFeedback(true, $"Верно! {data.QuizExplanation}");
                 isCurrentLessonSolved = true;
                 SetCompleteButtonState(true);
@@ -320,7 +322,7 @@ namespace Jois.UI
             else
             {
                 if (img != null) img.color = new Color(0.8f, 0.25f, 0.22f, 1f); // Red
-                if (AudioManager.Instance != null) AudioManager.Instance.PlayError();
+                AudioManager.EnsureInstance().PlayError();
                 ShowFeedback(false, "Не совсем так. Вспомните теорию слева и попробуйте другой вариант!");
             }
         }
@@ -356,7 +358,7 @@ namespace Jois.UI
             if (selectedLineIndex == data.BugLineIndex)
             {
                 if (img != null) img.color = new Color(0.18f, 0.65f, 0.28f, 1f); // Green
-                if (AudioManager.Instance != null) AudioManager.Instance.PlaySuccess();
+                AudioManager.EnsureInstance().PlaySuccess();
                 ShowFeedback(true, $"Отлично! {data.BugExplanation}");
                 isCurrentLessonSolved = true;
                 SetCompleteButtonState(true);
@@ -364,7 +366,7 @@ namespace Jois.UI
             else
             {
                 if (img != null) img.color = new Color(0.8f, 0.25f, 0.22f, 1f); // Red
-                if (AudioManager.Instance != null) AudioManager.Instance.PlayError();
+                AudioManager.EnsureInstance().PlayError();
                 string hint = !string.IsNullOrEmpty(data.GeneralHint) ? data.GeneralHint : "В этой строке синтаксис верный. Проверьте другие строки!";
                 ShowFeedback(false, $"Ошибка в другой строке! {hint}");
             }
@@ -409,12 +411,12 @@ namespace Jois.UI
             {
                 isWindowOpen = false;
                 if (windowPanel != null) windowPanel.SetActive(false);
-                if (AudioManager.Instance != null) AudioManager.Instance.PlayVictory();
+                AudioManager.EnsureInstance().PlayVictory();
                 OpenVictory();
                 return;
             }
 
-            if (AudioManager.Instance != null) AudioManager.Instance.PlayLevelComplete();
+            AudioManager.EnsureInstance().PlayLevelComplete();
             CloseLesson();
             ShowPrompt(isFinalLevel
                 ? "Поздравляем! Вы прошли все 10 уроков C++!"
