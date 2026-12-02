@@ -246,7 +246,7 @@ namespace Jois.UI
                 int index = i;
                 string answerText = data.QuizAnswers[i];
 
-                GameObject btnObj = CreateStyledButton(quizOptionsParent, answerText, new Color(0.18f, 0.22f, 0.3f, 1f), false, 52f, 18);
+                GameObject btnObj = CreateStyledButton(quizOptionsParent, answerText, new Color(0.18f, 0.22f, 0.3f, 1f), false, 60f, 22);
                 activeOptionButtons.Add(btnObj);
 
                 var button = btnObj.GetComponent<Button>();
@@ -288,7 +288,7 @@ namespace Jois.UI
                 int lineIndex = i;
                 string lineText = data.CodeLines[i];
 
-                GameObject lineObj = CreateStyledButton(bugLinesParent, lineText, new Color(0.14f, 0.16f, 0.22f, 1f), true, 28f, 15);
+                GameObject lineObj = CreateStyledButton(bugLinesParent, lineText, new Color(0.14f, 0.16f, 0.22f, 1f), true, 33f, 19);
                 activeBugLineButtons.Add(lineObj);
 
                 var button = lineObj.GetComponent<Button>();
