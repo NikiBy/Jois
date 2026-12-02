@@ -27,11 +27,15 @@ namespace Jois.Player
         [SerializeField] private float maxPitch = 60f;
 
         [Header("Smoothing")]
-        [SerializeField] private float smoothTime = 0.05f;
+        [SerializeField] private float smoothTime = 0.04f;
 
         private float yaw = 0f;
         private float pitch = 15f;
-        private Vector3 currentVelocity;
+        private float currentYaw = 0f;
+        private float currentPitch = 15f;
+        private float yawVelocity = 0f;
+        private float pitchVelocity = 0f;
+        private int ignoreMouseFrames = 0;
 
         private void Start()
         {
@@ -46,7 +50,11 @@ namespace Jois.Player
 
             Vector3 angles = transform.eulerAngles;
             yaw = angles.y;
-            pitch = angles.x;
+            pitch = angles.x > 180f ? angles.x - 360f : angles.x;
+            pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+
+            currentYaw = yaw;
+            currentPitch = pitch;
 
             // Disable URP PostProcessing & HDR on WebGL to prevent stripped UberPost shader black screen
 #if UNITY_WEBGL
@@ -56,9 +64,7 @@ namespace Jois.Player
             if (urpCamData != null) urpCamData.renderPostProcessing = false;
 #endif
 
-            // Lock cursor for comfortable game experience
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            SetCursorState(true);
         }
 
         private void LateUpdate()
@@ -67,11 +73,14 @@ namespace Jois.Player
 
             HandleInput();
 
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+            currentYaw = Mathf.SmoothDampAngle(currentYaw, yaw, ref yawVelocity, smoothTime);
+            currentPitch = Mathf.SmoothDampAngle(currentPitch, pitch, ref pitchVelocity, smoothTime);
+
+            Quaternion rotation = Quaternion.Euler(currentPitch, currentYaw, 0f);
             Vector3 targetPosition = target.position + targetOffset;
             Vector3 desiredPosition = targetPosition - (rotation * Vector3.forward * distance);
 
-            transform.position = Vector3.SmoothDamp(transform.position, desiredPosition, ref currentVelocity, smoothTime);
+            transform.position = desiredPosition;
             transform.LookAt(targetPosition);
         }
 
@@ -99,6 +108,13 @@ namespace Jois.Player
             pitch -= mouseDelta.y * mouseSensitivity;
             pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
 
+            // Scroll wheel zoom
+            float scroll = GetScrollInput();
+            if (Mathf.Abs(scroll) > 0.01f)
+            {
+                distance = Mathf.Clamp(distance - scroll * 0.5f, minDistance, maxDistance);
+            }
+
             // Toggle cursor lock with Escape
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -115,20 +131,49 @@ namespace Jois.Player
 
         private Vector2 GetMouseDelta()
         {
+            if (ignoreMouseFrames > 0)
+            {
+                ignoreMouseFrames--;
+                return Vector2.zero;
+            }
+
 #if ENABLE_INPUT_SYSTEM
             if (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked)
             {
-                // In New Input System, mouse delta is measured in raw screen pixels.
-                // Scale by 0.1 to make it smooth and comparable to normal sensitivity.
-                return Mouse.current.delta.ReadValue() * 0.1f;
+                Vector2 rawDelta = Mouse.current.delta.ReadValue();
+                // Reject single-frame Pointer Lock warp/recenter spikes (>220px in one frame)
+                if (rawDelta.sqrMagnitude > 220f * 220f)
+                {
+                    return Vector2.zero;
+                }
+                return Vector2.ClampMagnitude(rawDelta * 0.1f, 15f);
             }
             return Vector2.zero;
 #else
             if (Cursor.lockState == CursorLockMode.Locked)
             {
-                return new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
+                Vector2 raw = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
+                if (raw.sqrMagnitude > 22f * 22f) return Vector2.zero;
+                return Vector2.ClampMagnitude(raw, 15f);
             }
             return Vector2.zero;
+#endif
+        }
+
+        private float GetScrollInput()
+        {
+#if ENABLE_INPUT_SYSTEM
+            if (Mouse.current != null && Cursor.lockState == CursorLockMode.Locked)
+            {
+                return Mouse.current.scroll.ReadValue().y * 0.01f;
+            }
+            return 0f;
+#else
+            if (Cursor.lockState == CursorLockMode.Locked)
+            {
+                return Input.GetAxis("Mouse ScrollWheel") * 10f;
+            }
+            return 0f;
 #endif
         }
 
@@ -136,6 +181,11 @@ namespace Jois.Player
         {
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
+            if (locked)
+            {
+                // Ignore the cursor-centering delta spike when Pointer Lock engages
+                ignoreMouseFrames = 3;
+            }
         }
 
         private void ToggleCursor()
